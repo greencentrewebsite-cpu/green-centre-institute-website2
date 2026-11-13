@@ -460,7 +460,7 @@ COMMENT ON FUNCTION get_application_details IS 'Helper to retrieve complete appl
 -- 4. ✓ Constraints: Email, phone, graduation year validation
 -- 5. ✓ Unique indexes: Reference numbers, one-per-programme applications
 -- 6. ✓ Performance indexes: Created for common queries
--- 7. ✓ RLS policies: Enabled and configured (see ADMISSIONS_RLS_POLICIES.sql)
+-- 7. ✓ RLS policies: Enabled and configured (defined above in this file)
 -- 8. ✓ Helper function: get_application_details available
 -- 9. ✓ Document types: passport_photograph, o_level_results, basic_certificate, 
 --       diploma_certificate, postgraduate_credential

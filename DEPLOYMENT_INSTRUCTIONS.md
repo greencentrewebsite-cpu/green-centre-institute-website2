@@ -8,6 +8,25 @@ This guide provides step-by-step instructions for deploying the Green Centre adm
 
 ---
 
+## Deployment Scope
+
+**This deployment covers:**
+- ✅ Database schema (7 tables, 5 programmes)
+- ✅ Row-Level Security (RLS) policies
+- ✅ Storage bucket and storage policies
+- ✅ Basic security hardening
+- ❌ NOT application submission API (implemented in Phase 7 after deployment)
+- ❌ NOT admin interface (future phase)
+- ❌ NOT document upload/download implementation (Phase 7)
+
+**Expected after deployment:**
+- Database and tables exist and are queryable
+- Storage bucket exists and policies are active
+- RLS policies block unauthorized direct access
+- Next step: Implement application API routes in Phase 7
+
+---
+
 ## Prerequisites
 
 ✅ Supabase project is already created
@@ -139,10 +158,17 @@ ORDER BY policyname;
 
 **Important Security Notes:**
 - Documents are uploaded by anonymous users to isolated paths
-- All document reads are blocked at storage level
-- Document access must be managed via authenticated API routes only
+- All document reads are blocked at storage level via `USING (false)` policy
+- Document access must be managed via authenticated API routes only (Phase 7)
 - This prevents cross-applicant document access at the storage layer
 - Admin operations (viewing documents) require authenticated API routes with additional verification
+
+**Storage Policy Security Model:**
+The `USING (false)` policy blocks reads by denying access through that policy path. If additional permissive policies are accidentally created, they would allow reads. To ensure security:
+- Do NOT manually create additional SELECT policies on the `documents` bucket
+- Only use the 4 policies defined in STORAGE_POLICIES.sql
+- All document access must go through application API routes (implemented in Phase 7)
+- API routes will implement additional ownership verification
 
 ### Handling Duplicate Policies
 
@@ -180,6 +206,13 @@ These policies ensure:
 - Anonymous users CANNOT read any data
 - No SELECT access is granted to anonymous users
 - Authenticated admin users (via API) can read data through trusted API routes
+
+**Important Note About Applicants Table:**
+The `applicants` table blocks both SELECT and INSERT for anonymous users. This means:
+- Applicants cannot be directly inserted by anonymous code
+- In Phase 7, the application API route will need to handle applicant creation
+- The API route will be implemented with server-side logic (using service role)
+- For now, this table is simply prepared for future implementation
 
 **Important:** The policies use `USING (false)` to block reads, which means:
 - Database returns 0 rows for SELECT queries
