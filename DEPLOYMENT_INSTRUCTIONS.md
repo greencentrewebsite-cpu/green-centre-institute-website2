@@ -117,45 +117,99 @@ SELECT id, title, route FROM programmes ORDER BY id;
 In the SQL Editor, run:
 
 ```sql
--- Verify storage policies
+-- Verify storage policies - filtered for expected policies
 SELECT policyname, cmd, roles, qual, with_check
 FROM pg_policies
 WHERE schemaname = 'storage'
   AND tablename = 'objects'
+  AND policyname IN (
+    'Allow document uploads to applications',
+    'Block anonymous document reads',
+    'Prevent anonymous document deletion',
+    'Prevent document updates'
+  )
 ORDER BY policyname;
 ```
 
-**Expected Result:** 4 rows showing policies:
-1. "Allow document uploads to applications"
-2. "Block anonymous document reads"
-3. "Prevent anonymous document deletion"
-4. "Prevent document updates"
+**Expected Result:** Exactly 4 rows showing:
+1. "Allow document uploads to applications" (INSERT)
+2. "Block anonymous document reads" (SELECT USING false)
+3. "Prevent anonymous document deletion" (DELETE USING false)
+4. "Prevent document updates" (UPDATE USING false)
 
-**Important Security Note:**
-- Documents are uploaded by anonymous users but reads are blocked from anonymous access
+**Important Security Notes:**
+- Documents are uploaded by anonymous users to isolated paths
+- All document reads are blocked at storage level
 - Document access must be managed via authenticated API routes only
 - This prevents cross-applicant document access at the storage layer
+- Admin operations (viewing documents) require authenticated API routes with additional verification
+
+### Handling Duplicate Policies
+
+**IMPORTANT:** If you run `STORAGE_POLICIES.sql` twice, you will get errors about existing policies. This is expected behavior:
+- You can safely drop old policies and rerun the file
+- OR you can manually verify the four policies exist and skip rerunning
+- Do NOT ignore the errors - they indicate the policies already exist
+- See Troubleshooting section if you need to reset policies
 
 ---
 
 ## PHASE 4: Enable Row-Level Security (RLS)
 
-### Step 1: Check RLS Status
+### Step 1: Verify Table-Level RLS Policies
+
+The schema defines RLS policies on sensitive tables. Verify they are in place:
+
+```sql
+-- Verify RLS policies on tables
+SELECT schemaname, tablename, policyname, cmd
+FROM pg_policies
+WHERE schemaname = 'public'
+  AND tablename IN ('applicants', 'applications', 'application_documents', 'academic_backgrounds', 'completed_programmes')
+ORDER BY tablename, policyname;
+```
+
+**Expected Result:** Multiple rows showing policies for each table. Key policies:
+- **applications:** `applications_allow_anonymous_insert` (INSERT), `applications_no_anonymous_select` (SELECT USING false)
+- **application_documents:** `application_documents_allow_insert` (INSERT), `application_documents_block_select` (SELECT USING false)
+- **applicants:** Block SELECT and INSERT for anonymous access
+- **academic_backgrounds:** Block SELECT and INSERT for anonymous access
+
+These policies ensure:
+- Anonymous users can ONLY insert new applications/documents
+- Anonymous users CANNOT read any data
+- No SELECT access is granted to anonymous users
+- Authenticated admin users (via API) can read data through trusted API routes
+
+**Important:** The policies use `USING (false)` to block reads, which means:
+- Database returns 0 rows for SELECT queries
+- Application must use API routes with proper authentication
+- Admin operations must verify user is authorized
+
+### Step 2: Check RLS Status
 
 In SQL Editor, verify RLS is enabled:
 
 ```sql
--- Check RLS on each table
+-- Check RLS on each sensitive table
 SELECT schemaname, tablename, rowsecurity 
 FROM pg_tables 
 WHERE schemaname = 'public'
-  AND tablename IN ('applicants', 'applications', 'application_documents')
+  AND tablename IN ('applicants', 'applications', 'application_documents', 'academic_backgrounds', 'completed_programmes')
 ORDER BY tablename;
 ```
 
-**Expected Result:** All three tables should show `t` (true) for `rowsecurity`
+**Expected Result:** All tables should show `t` (true) for `rowsecurity`
 
-If RLS is not enabled, you'll need to enable it:
+If RLS is not enabled on any table, you can enable it:
+
+```sql
+ALTER TABLE applicants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE applications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE application_documents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE academic_backgrounds ENABLE ROW LEVEL SECURITY;
+ALTER TABLE completed_programmes ENABLE ROW LEVEL SECURITY;
+```
 
 ```sql
 ALTER TABLE applicants ENABLE ROW LEVEL SECURITY;

@@ -396,20 +396,17 @@ CREATE POLICY "completed_programmes_no_anonymous_insert" ON completed_programmes
 -- APPLICATIONS: Restricted until authenticated users implemented
 -- =====================================================================
 -- Future: Allow applicants to insert their own applications
--- For now: Prevent anonymous access to protect applicant privacy
-CREATE POLICY "applications_no_anonymous_access" ON applications
+-- For now: Allow anonymous inserts but block all reads to protect data
+CREATE POLICY "applications_no_anonymous_select" ON applications
   FOR SELECT USING (false);
 
-CREATE POLICY "applications_allow_insert" ON applications
+CREATE POLICY "applications_allow_anonymous_insert" ON applications
   FOR INSERT WITH CHECK (true);
 
-CREATE POLICY "applications_no_anonymous_select" ON applications
-  FOR SELECT USING (auth.role() = 'authenticated');
-
 -- =====================================================================
--- APPLICATION_DOCUMENTS: Restricted until authenticated users implemented
+-- APPLICATION_DOCUMENTS: Restrict to application submission only
 -- =====================================================================
-CREATE POLICY "application_documents_no_anonymous_access" ON application_documents
+CREATE POLICY "application_documents_block_select" ON application_documents
   FOR SELECT USING (false);
 
 CREATE POLICY "application_documents_allow_insert" ON application_documents
