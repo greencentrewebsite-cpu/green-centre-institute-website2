@@ -429,8 +429,8 @@ RETURNS TABLE (
   applicant_name VARCHAR,
   applicant_email VARCHAR,
   submitted_at TIMESTAMP WITH TIME ZONE,
-  certificate_uploaded BOOLEAN,
-  photograph_uploaded BOOLEAN
+  passport_photo_uploaded BOOLEAN,
+  required_documents_count INTEGER
 ) AS $$
 SELECT
   a.id,
@@ -440,12 +440,14 @@ SELECT
   ap.full_legal_name,
   ap.email,
   a.submitted_at,
-  EXISTS(SELECT 1 FROM application_documents WHERE application_id = a.id AND document_type = 'certificate') as certificate_uploaded,
-  EXISTS(SELECT 1 FROM application_documents WHERE application_id = a.id AND document_type = 'photograph') as photograph_uploaded
+  EXISTS(SELECT 1 FROM application_documents WHERE application_id = a.id AND document_type = 'passport_photograph') as passport_photo_uploaded,
+  COUNT(DISTINCT ad.id)::INTEGER as required_documents_count
 FROM applications a
 JOIN programmes p ON a.programme_id = p.id
 JOIN applicants ap ON a.applicant_id = ap.id
-WHERE a.id = app_id;
+LEFT JOIN application_documents ad ON a.id = ad.application_id
+WHERE a.id = app_id
+GROUP BY a.id, a.reference_number, a.status, p.title, ap.full_legal_name, ap.email, a.submitted_at;
 $$ LANGUAGE SQL STABLE;
 
 COMMENT ON FUNCTION get_application_details IS 'Helper to retrieve complete application details with document status';
@@ -454,15 +456,17 @@ COMMENT ON FUNCTION get_application_details IS 'Helper to retrieve complete appl
 -- SCHEMA VERIFICATION CHECKLIST
 -- =====================================================================
 -- After running this migration, verify:
--- 1. ✓ 6 tables created: programmes, applicants, academic_backgrounds, 
---       completed_programmes, applications, application_documents
--- 2. ✓ 5 programmes inserted: basic, diploma, bsc, masters, doctorate
+-- 1. ✓ 7 tables created: programmes, applicants, academic_backgrounds, 
+--       completed_programmes, postgraduate_specializations, applications, application_documents
+-- 2. ✓ 5 programmes inserted: basic, diploma, bsc, postgraduate, proficiency
 -- 3. ✓ Relationships: Foreign keys to programmes and applicants
 -- 4. ✓ Constraints: Email, phone, graduation year validation
--- 5. ✓ Unique constraints: Reference numbers, one-per-programme applications
--- 6. ✓ Indexes: Created for common queries
--- 7. ✓ RLS policies: Enabled and configured
+-- 5. ✓ Unique indexes: Reference numbers, one-per-programme applications
+-- 6. ✓ Performance indexes: Created for common queries
+-- 7. ✓ RLS policies: Enabled and configured (see ADMISSIONS_RLS_POLICIES.sql)
 -- 8. ✓ Helper function: get_application_details available
+-- 9. ✓ Document types: passport_photograph, o_level_results, basic_certificate, 
+--       diploma_certificate, postgraduate_credential
 --
 -- Next: Set up Supabase Storage bucket "documents" with upload policies
 -- =====================================================================

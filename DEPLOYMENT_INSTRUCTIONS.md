@@ -118,14 +118,23 @@ In the SQL Editor, run:
 
 ```sql
 -- Verify storage policies
-SELECT policy_name, definition
+SELECT policyname, cmd, roles, qual, with_check
 FROM pg_policies
 WHERE schemaname = 'storage'
   AND tablename = 'objects'
-ORDER BY policy_name;
+ORDER BY policyname;
 ```
 
-**Expected Result:** 4 rows showing policies for document uploads, reads, deletion prevention, and update prevention
+**Expected Result:** 4 rows showing policies:
+1. "Allow document uploads to applications"
+2. "Block anonymous document reads"
+3. "Prevent anonymous document deletion"
+4. "Prevent document updates"
+
+**Important Security Note:**
+- Documents are uploaded by anonymous users but reads are blocked from anonymous access
+- Document access must be managed via authenticated API routes only
+- This prevents cross-applicant document access at the storage layer
 
 ---
 

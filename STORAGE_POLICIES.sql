@@ -26,18 +26,17 @@ COMMENT ON POLICY "Allow document uploads to applications" ON storage.objects IS
   'Allows applicants to upload documents to applications/* path during submission';
 
 -- =====================================================================
--- POLICY 2: ALLOW DOCUMENT READ-BACK AFTER UPLOAD
+-- POLICY 2: BLOCK DOCUMENT READS VIA ANONYMOUS ACCESS
 -- =====================================================================
--- Applicants can read documents they just uploaded (for verification)
--- within their session. This supports: upload, verify, then submit.
-CREATE POLICY "Allow read of own uploaded documents" ON storage.objects
-  FOR SELECT USING (
-    bucket_id = 'documents'
-    AND (storage.foldername(name))[1] = 'applications'
-  );
+-- Anonymous users cannot read documents from storage directly.
+-- Document access must be managed via the application API with proper
+-- authentication and authorization checks.
+-- Read access will be granted via authenticated API routes only.
+CREATE POLICY "Block anonymous document reads" ON storage.objects
+  FOR SELECT USING (false);
 
-COMMENT ON POLICY "Allow read of own uploaded documents" ON storage.objects IS
-  'Allows read-back of documents during the same upload session for verification';
+COMMENT ON POLICY "Block anonymous document reads" ON storage.objects IS
+  'Prevents direct read access to documents. All document reads must use authenticated API routes.';
 
 -- =====================================================================
 -- POLICY 3: PREVENT DOCUMENT DELETION VIA API
