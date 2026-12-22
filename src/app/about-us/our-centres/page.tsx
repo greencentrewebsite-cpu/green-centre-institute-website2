@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageContainer } from "@/components/PageContainer";
 import { PageHeader } from "@/components/PageHeader";
-import { centres } from "@/lib/centres";
+import { ourCentres } from "@/lib/centres";
 
 export const metadata: Metadata = {
   title: "Our Centres",
@@ -22,31 +22,37 @@ export default function OurCentresPage() {
           title="Our Centres"
         />
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {centres.map((centre) => {
-            if (centre.phone !== null && !/^[1-9]\d{6,14}$/.test(centre.phone)) {
-              throw new Error(`Invalid WhatsApp number for ${centre.name}`);
-            }
+          {ourCentres.map((centre) => {
+            const [primaryPhone] = centre.phones;
             return (
-            <article className="rounded-2xl border border-green-border bg-white p-5 shadow-sm sm:p-6" key={centre.name}>
-              <h2 className="text-lg font-bold text-green-deep">{centre.name}</h2>
-              <p className="mt-4 font-semibold leading-7 text-ink">
-                {centre.address ?? "Address to be provided"}
-              </p>
-              <div className="mt-5 flex flex-wrap gap-3">
-                {centre.phone ? (
-                  <a className="inline-flex min-h-11 items-center justify-center rounded-xl bg-green-primary px-4 py-3 text-sm font-bold text-ink" href={`https://wa.me/${centre.phone}`} rel="noreferrer" target="_blank">
-                    Contact Us
-                  </a>
-                ) : (
-                  <button className="min-h-11 cursor-not-allowed rounded-xl border border-green-border bg-green-faded px-4 py-3 text-sm font-bold text-muted" disabled type="button">
-                    Contact Us — unavailable
-                  </button>
-                )}
-                <Link className="inline-flex min-h-11 items-center justify-center rounded-xl border border-green-deep px-4 py-3 text-sm font-bold text-green-deep" href={`/gallery#${centre.galleryId}`}>
-                  Explore Centre
-                </Link>
-              </div>
-            </article>
+              <article className="flex flex-col rounded-2xl border border-green-border bg-white p-5 shadow-sm sm:p-6" key={centre.name}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-lg font-bold text-green-deep">{centre.name}</h2>
+                  {centre.isHeadquarters ? (
+                    <span className="rounded-full bg-green-faded px-3 py-1 text-xs font-bold text-green-deep">Headquarters</span>
+                  ) : null}
+                </div>
+                <p className="mt-4 font-semibold leading-7 text-ink">{centre.address}</p>
+                <ul className="mt-4 space-y-2">
+                  {centre.phones.map((phone) => (
+                    <li key={phone}>
+                      <a className="font-semibold text-green-deep underline-offset-2 hover:underline" href={`tel:${phone}`}>
+                        {phone}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-auto flex flex-wrap gap-3 pt-5">
+                  {primaryPhone ? (
+                    <a className="inline-flex min-h-11 items-center justify-center rounded-xl bg-green-primary px-4 py-3 text-sm font-bold text-ink" href={`https://wa.me/234${primaryPhone.replace(/^0/, "")}`} rel="noreferrer" target="_blank">
+                      Contact Us
+                    </a>
+                  ) : null}
+                  <Link className="inline-flex min-h-11 items-center justify-center rounded-xl border border-green-deep px-4 py-3 text-sm font-bold text-green-deep" href={`/gallery#${centre.galleryId}`}>
+                    Explore Centre
+                  </Link>
+                </div>
+              </article>
             );
           })}
         </div>
