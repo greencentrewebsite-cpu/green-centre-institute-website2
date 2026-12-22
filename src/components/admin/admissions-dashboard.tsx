@@ -13,6 +13,12 @@ import { firebaseAuth } from "@/lib/admin-auth";
 import { firestore } from "@/lib/firebase";
 import { programmeIds, type ProgrammeId } from "@/lib/programmes";
 import { isProgrammeId, programmeTitles } from "@/lib/registration-form-validation";
+import {
+  describeRegistrationAnswers,
+  registrationDefinitions,
+  type AnswerRow,
+  type Answers,
+} from "@/lib/registration-programme-forms";
 
 const statuses = ["new", "under_review", "accepted", "rejected", "waitlisted"] as const;
 type Status = (typeof statuses)[number];
@@ -40,10 +46,32 @@ type Registration = {
   documents: { documentType: string; fileName: string }[];
   submittedAt: Timestamp;
   status: Status;
+  programmeCategory?: string;
+  answers?: Answers;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Official-form answers (formVersion 2). Returns undefined when absent and null when malformed. */
+function parseAnswers(value: unknown): Answers | undefined | null {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) return null;
+  const parsed: Answers = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (typeof item === "string" || typeof item === "boolean") {
+      parsed[key] = item;
+    } else if (
+      Array.isArray(item) &&
+      item.every((row: unknown) => isRecord(row) && Object.values(row).every((cell) => typeof cell === "string"))
+    ) {
+      parsed[key] = item as AnswerRow[];
+    } else {
+      return null;
+    }
+  }
+  return parsed;
 }
 
 function isStatus(value: unknown): value is Status {
@@ -54,9 +82,13 @@ function parseRegistration(id: string, data: Record<string, unknown>): Registrat
   const {
     programmeId, applicationRoute, fullName, phone, whatsapp, email, country,
     residentialAddress, previousInstitution, qualifications, oLevelSubjects,
-    documents, submittedAt, status,
+    documents, submittedAt, status, programmeCategory,
   } = data;
+  const parsedAnswers = parseAnswers(data.answers);
   if (
+    parsedAnswers === null
+    || (programmeCategory !== undefined && typeof programmeCategory !== "string")
+    || (
     typeof programmeId !== "string" || !isProgrammeId(programmeId)
     || typeof applicationRoute !== "string"
     || typeof fullName !== "string"
@@ -75,7 +107,7 @@ function parseRegistration(id: string, data: Record<string, unknown>): Registrat
       isRecord(item) && typeof item.documentType === "string" && typeof item.fileName === "string")
     || !(submittedAt instanceof Timestamp)
     || (status !== undefined && !isStatus(status))
-  ) {
+  )) {
     throw new Error("A registration contains invalid or unsupported data.");
   }
 
@@ -83,6 +115,8 @@ function parseRegistration(id: string, data: Record<string, unknown>): Registrat
     id, programmeId, applicationRoute, fullName, phone, whatsapp, email, country,
     residentialAddress, previousInstitution, qualifications, oLevelSubjects,
     documents, submittedAt, status: status === undefined ? "new" : status,
+    programmeCategory: typeof programmeCategory === "string" ? programmeCategory : undefined,
+    answers: parsedAnswers ?? undefined,
   };
 }
 
@@ -241,6 +275,23 @@ export function AdmissionsDashboard() {
               </div>
             ))}
           </dl>
+          {selected.answers && (
+            <div className="mt-8 space-y-6" aria-label="Full application answers">
+              {describeRegistrationAnswers(registrationDefinitions[selected.programmeId], selected.answers).map((section) => (
+                <section key={section.title}>
+                  <h3 className="text-base font-bold text-ink">{section.title}</h3>
+                  <dl className="mt-3 grid gap-3 text-sm text-ink sm:grid-cols-2">
+                    {section.rows.map((row, index) => (
+                      <div key={`${row.label}-${index}`}>
+                        <dt className="font-bold">{row.label}</dt>
+                        <dd className="whitespace-pre-line break-words">{row.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+              ))}
+            </div>
+          )}
           {selected.documents.length > 0 && (
             <p className="mt-4 text-sm text-muted">Document downloads are not yet available.</p>
           )}

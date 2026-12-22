@@ -151,6 +151,28 @@ service cloud.firestore {
         && data.submittedAt == request.time;
     }
 
+    // Form version 2 (official paper-form registrations). Every answer is kept in `answers`;
+    // the top-level summary fields stay compatible with existing admin listing.
+    function validRegistrationV2Fields(data) {
+      return data.formVersion == 2
+        && data.programmeId in ['basic', 'diploma', 'bsc', 'postgraduate', 'proficiency']
+        && data.applicationRoute == 'standard'
+        && data.oLevelSubjects is list && data.oLevelSubjects.size() == 0
+        && data.documents is list && data.documents.size() == 0
+        && validText(data.programmeCategory, 120)
+        && data.answers is map && data.answers.size() <= 300
+        && validText(data.fullName, 150) && data.fullName.size() > 0
+        && validText(data.phone, 64) && data.phone.size() > 0
+        && validText(data.whatsapp, 64)
+        && validText(data.email, 254) && data.email.size() > 0
+        && validText(data.country, 100)
+        && validText(data.residentialAddress, 500)
+        && validText(data.previousInstitution, 250)
+        && validText(data.qualifications, 2000)
+        && data.submittedAt is timestamp
+        && data.submittedAt == request.time;
+    }
+
     function validRegistration(data, registrationId) {
       return data.keys().hasAll([
           'programmeId',
@@ -180,9 +202,14 @@ service cloud.firestore {
             'qualifications',
             'oLevelSubjects',
             'documents',
-            'submittedAt'
+            'submittedAt',
+            'formVersion',
+            'programmeCategory',
+            'answers'
           ])
-          ? validRegistrationFields(data, registrationId)
+          ? data.keys().hasAny(['formVersion', 'programmeCategory', 'answers'])
+            ? validRegistrationV2Fields(data)
+            : validRegistrationFields(data, registrationId)
           : false
         : false;
     }

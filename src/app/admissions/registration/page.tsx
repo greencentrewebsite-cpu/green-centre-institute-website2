@@ -1,6 +1,6 @@
 import { PageContainer } from "@/components/PageContainer";
 import { PageHeader } from "@/components/PageHeader";
-import { RegistrationForm } from "@/components/registration-form";
+import { RegistrationForm } from "@/components/registration-wizard";
 import { programmeIds } from "@/lib/programmes";
 
 type RegistrationPageProps = {
@@ -27,7 +27,7 @@ export default async function RegistrationPage({
             { label: "Admissions", href: "/admissions" },
             { label: "Registration" },
           ]}
-          description="Submit your registration details in one straightforward form. Programme-specific requirements will appear when you select a programme."
+          description="Choose your programme, then complete the official application sections. Your answers are saved to your application record and reviewed by the admissions team."
           title="Programme Registration"
         />
         <RegistrationForm initialProgrammeId={initialProgrammeId} />
