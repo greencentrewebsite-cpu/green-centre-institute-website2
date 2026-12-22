@@ -129,7 +129,13 @@ export function AIAgentChatroom({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className={styles.chatroom} ref={containerRef} role="dialog" aria-labelledby={`${instanceId}-title`}>
+    <div
+      aria-labelledby={`${instanceId}-title`}
+      aria-modal="true"
+      className={styles.chatroom}
+      ref={containerRef}
+      role="dialog"
+    >
       <header className={styles.header}>
         <div className={styles.headerContent}>
           <h1 className={styles.title} id={`${instanceId}-title`}>
@@ -138,17 +144,15 @@ export function AIAgentChatroom({ onClose }: { onClose: () => void }) {
           <p className={styles.subtitle}>AI conversation assistant</p>
         </div>
         <div className={styles.headerActions}>
-          {hasStartedChat && (
-            <button
-              aria-label="Start a new conversation"
-              className={styles.newConversationButton}
-              onClick={startNewConversation}
-              title="Start a new conversation"
-              type="button"
-            >
-              <span aria-hidden="true">⟳</span>
-            </button>
-          )}
+          <button
+            aria-label="Start a new conversation"
+            className={styles.newConversationButton}
+            onClick={startNewConversation}
+            title="Start a new conversation"
+            type="button"
+          >
+            <span aria-hidden="true">⟳</span>
+          </button>
           <button
             aria-label="Close chat"
             className={styles.closeButton}
@@ -249,6 +253,16 @@ export function AIAgentChatroom({ onClose }: { onClose: () => void }) {
               id={`${instanceId}-input`}
               maxLength={2000}
               onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (
+                  event.key === "Enter" &&
+                  !event.shiftKey &&
+                  !event.nativeEvent.isComposing
+                ) {
+                  event.preventDefault();
+                  event.currentTarget.form?.requestSubmit();
+                }
+              }}
               placeholder="Ask Green Centre AI Agent anything…"
               ref={inputRef}
               required
@@ -263,7 +277,9 @@ export function AIAgentChatroom({ onClose }: { onClose: () => void }) {
               {isSending ? "Sending…" : "Send"}
             </button>
             <p className={styles.disclaimer}>
-              Messages are sent to OpenAI to generate answers. Do not share sensitive personal or medical information. This chat does not notify staff; contact them directly for urgent matters.
+              Messages are sent to an AI service to generate answers. Do not
+              share sensitive personal or medical information. This chat does
+              not notify staff; contact them directly for urgent matters.
             </p>
           </form>
         </>

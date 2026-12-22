@@ -2,22 +2,19 @@
 
 The official website built with Next.js, TypeScript, Supabase, and Tailwind CSS.
 
-## 🎯 Current Status
+## Current Status
 
-**Phase 6 COMPLETE:** Website structure corrected, database schema prepared, deployment documentation ready.
+The website includes the approved navigation, five official programme pages,
+the approved institutional pages, a single-page registration form, and an
+Events page with an authenticated Supabase-backed admin interface. The
+registration endpoint confirms an application after its records are saved and
+reports the school email notification separately.
 
-- ✅ Navigation structure corrected (7 items, Services removed, Management added)
-- ✅ About Us corrected (5 pages with official Green Centre Academy Anthem)
-- ✅ All 5 programme pages implemented and working
-- ✅ Database schema prepared (7 tables, RLS policies, storage policies)
-- ✅ Build passes with zero TypeScript errors
-- ⏳ **Phase 7 READY:** Application submission API awaiting implementation
-- ⏳ **Database deployment:** Awaiting owner to run DEPLOYMENT_INSTRUCTIONS.md
-
-**For comprehensive status, see:**
-- [PHASE_6_COMPLETION_SUMMARY.md](./PHASE_6_COMPLETION_SUMMARY.md) - Everything accomplished
-- [PHASE_7_IMPLEMENTATION_GUIDE.md](./PHASE_7_IMPLEMENTATION_GUIDE.md) - Next steps
-- [DEPLOYMENT_INSTRUCTIONS.md](./DEPLOYMENT_INSTRUCTIONS.md) - Database deployment guide
+The current environment points to a different Supabase project than the
+requested admissions project. The admissions migrations have not been applied
+to the requested project in this session. See
+[`ADMISSIONS_SETUP_GUIDE.md`](./ADMISSIONS_SETUP_GUIDE.md) for the required
+manual setup and verification steps.
 
 ## Quick Start
 
@@ -30,43 +27,42 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Other commands:
+Open [http://localhost:3100](http://localhost:3100). Other commands:
 
 ```bash
 npm run lint       # Check code style
 npm run typecheck  # Check TypeScript
 npm run build      # Production build
+npm run verify:database # Read-only Supabase verification
 ```
 
-### Database Deployment (Owner Action)
+### Admissions Database Setup
 
-Follow [DEPLOYMENT_INSTRUCTIONS.md](./DEPLOYMENT_INSTRUCTIONS.md) to deploy the Supabase database schema in 4 phases.
-
-### Application Submission (Phase 7)
-
-After database deployment, implement [PHASE_7_IMPLEMENTATION_GUIDE.md](./PHASE_7_IMPLEMENTATION_GUIDE.md) to connect the registration form to the database.
+Follow [`ADMISSIONS_SETUP_GUIDE.md`](./ADMISSIONS_SETUP_GUIDE.md). Do not
+configure the Supabase service-role key as a public environment variable or
+commit it to the repository.
 
 ## Navigation Structure
 
 Main navigation (7 items in order):
 1. Home
-2. Affiliate
-3. Programmes
-4. Gallery
-5. Management
-6. About Us (dropdown: Our Anthem, Who We Are, Our Vision, Our Mission, Our Goal)
+2. Management
+3. About Us (dropdown: Who We Are, Our Mission, Our Vision, Our Approach, Our Anthem, Events)
+4. Affiliates
+5. Gallery
+6. Programmes (dropdown)
 7. Contact Us
 
-Services has been removed from the site.
+Services has been removed from the navigation and website.
 
 ## Programmes
 
 Five official programme categories:
-1. Basic Professional Certificate Program in Natural Medicine and TCM
-2. Diploma in Natural and Complementary Medicine
-3. Degree Program (B.Sc in Public Health and Complementary Medicine)
-4. Post Graduate Programs
-5. Other Certificates Programs (Proficiency)
+1. BASIC PROFESSIONAL CERTIFICATE PROGRAM IN NATURAL MEDICINE AND TCM
+2. DIPLOMA IN NATURAL AND COMPLEMENTARY MEDICINE
+3. DEGREE PROGRAM (B.SC IN PUBLIC HEALTH AND COMPLEMENTARY MEDICINE)
+4. POSTGRADUATE PROGRAMS
+5. OTHER CERTIFICATES PROGRAMS (Proficiency)
 
 Each programme has a dedicated page with links to the registration form.
 
@@ -74,44 +70,61 @@ Each programme has a dedicated page with links to the registration form.
 
 The admissions system supports:
 - Five official programme categories with different routes
-- Comprehensive personal and academic background information
-- Programme-specific document requirements
-- Private document storage (Supabase Storage)
-- Unique application references (GCI-YYYY-XXXXXXX)
-- Row-Level Security (RLS) policies
+- One-step collection of required applicant details
+- Programme-specific O-Level subjects, grades, routes, and relevant certificates
+- Server-side validation and private Supabase Storage uploads
+- Unique application references generated after the application record is saved
+- Independent programme WhatsApp invitations and payment actions after success
+- Payment details and receipt confirmation through the official school WhatsApp
+- Row-Level Security (RLS) policies that deny public access to applicant data
+- Server-side EmailJS notification to the school after the application is saved
+- An allowlisted registration admin dashboard at `/admin/registrations`, with
+  manual payment verification, audit records, and notification retry
 
 **Current Status:**
-- ✅ Registration form UI complete (all 5 programmes)
-- ✅ Client-side validation implemented
-- ✅ Database schema prepared
-- ❌ Application submission API NOT YET implemented (Phase 7)
-- ❌ Document upload NOT YET implemented (Phase 7)
+- Registration and Events SQL are maintained locally and must be applied to the
+  connected Supabase project.
+- Runtime submission requires a server-only service role key; EmailJS requires
+  separate configuration. Live persistence/email cannot be confirmed until
+  the target project and credentials are configured and tested.
 
 ## Database
 
-The Supabase database schema is prepared in [ADMISSIONS_SCHEMA.sql](./ADMISSIONS_SCHEMA.sql) and includes:
+The local Supabase schemas define:
 
-**7 Tables:**
+**Admissions tables in the [versioned migration](./supabase/migrations/20261125000000_admissions.sql):**
 - `programmes` - 5 official programme categories
+- `postgraduate_specializations` - Postgraduate programme options
 - `applicants` - Applicant personal information
-- `academic_backgrounds` - Previous qualifications and experience
-- `completed_programmes` - History of completed programmes
-- `applications` - Application submissions with unique references
+- `academic_backgrounds` - Previous qualifications
+- `completed_programmes` - History of completed Institute programmes
+- `applications` - Applications and their unique references
 - `application_documents` - Document metadata and storage paths
-- `postgraduate_specialisations` - Postgraduate programme options
+
+The [registration admin migration](./supabase/migrations/20261126000000_registration_admin.sql)
+adds `registration_admins` and `registration_audit_log`, notification and
+manual payment status, and transactional submission and admin functions.
+
+**Events tables in [`EVENTS_SCHEMA.sql`](./EVENTS_SCHEMA.sql):**
+- `events` - Draft, published, ongoing, unpublished, and completed events
+- `event_admins` - Explicit allowlist of authenticated event administrators
 
 **Security:**
 - Row-Level Security (RLS) enabled on all tables
-- Private storage bucket for applicant documents
-- Storage policies block unauthorized access
-- Anonymous users can submit applications but cannot read data
+- Applicant data is inaccessible to public and authenticated browser clients
+- Applicant documents use a private Storage bucket and server-only access
+- Event flyers use a private bucket with policies limited to authorized admins
+  and flyers attached to public events
 
 **Status:**
-- ✅ Schema syntax verified (PostgreSQL parsing passes)
-- ✅ RLS policies defined
-- ❌ Tables NOT yet created in Supabase (awaiting owner deployment)
+- SQL and Storage setup must be applied to Supabase by an authorized project
+  administrator. Refer to [`ADMISSIONS_SETUP_GUIDE.md`](./ADMISSIONS_SETUP_GUIDE.md)
+  and [`EVENTS_SETUP_GUIDE.md`](./EVENTS_SETUP_GUIDE.md).
 
-See [DEPLOYMENT_INSTRUCTIONS.md](./DEPLOYMENT_INSTRUCTIONS.md) for deployment steps.
+The site now requires a Next.js server-capable hosting provider. GitHub Pages
+static hosting cannot run the application APIs. See
+[`GITHUB_PAGES_DEPLOYMENT.md`](./GITHUB_PAGES_DEPLOYMENT.md) for the updated
+deployment note.
 
 ## Contact Us
 
@@ -146,7 +159,7 @@ The AI agent provides instant responses to common questions about Green Centre p
 src/
   app/              App Router pages and routes
     admissions/     Registration and application routes
-    about-us/       About Us pages (5 sections)
+    about-us/       About Us pages (6 sections)
     programmes/     Programme pages (5 categories)
     gallery/        Photo gallery
     management/     Management page (placeholder)
@@ -154,7 +167,7 @@ src/
     contact-us/     Contact and AI agent
     api/            Server-side API routes
       chat/         AI chatroom endpoint
-      admissions/   Application submission (Phase 7)
+      admissions/   Server-side application submission
   components/       Shared components (navigation, footer, etc.)
   lib/              Shared utilities and data
     supabase.ts     Supabase client configuration
@@ -172,34 +185,41 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY
 
 **Private (server-only, never expose to browser):**
 ```
-SUPABASE_SERVICE_ROLE_KEY    (Phase 7: required for application submission)
+SUPABASE_SERVICE_ROLE_KEY    (required for application submission)
 OPENAI_API_KEY               (Optional: for AI agent)
 ```
 
 ## Key Design Decisions
 
-1. **Five Programmes:** Master's and Doctorate are together under "Post Graduate Programs", not separate categories.
+1. **Five Programmes:** Master's and Doctorate are together under "Postgraduate Programs", not separate categories.
 
 2. **Flexible Document Requirements:** Each programme specifies which documents are required. Basic programme requires no academic certificates.
 
-3. **Application Reference Format:** `GCI-YYYY-XXXXXXX` generated only after successful database save.
+3. **Application Reference:** A unique reference is assigned after the initial
+   application record is saved. Confirmation is returned only after all
+   required records and documents are persisted.
 
-4. **RLS Model:** Anonymous users can only INSERT new applications; they cannot SELECT/READ any data.
+4. **RLS Model:** Public and authenticated clients cannot access private
+   applicant or application records.
 
-5. **Storage Security:** Private bucket for documents with policies blocking unauthorized reads. Access controlled via authenticated API routes (Phase 7).
+5. **Storage Security:** Documents are stored in a private bucket and uploaded
+   only by the server-side application endpoint.
 
 6. **Service-Role Key:** Used only on the server (in API routes) for creating applicants and managing applications. Never exposed to browser.
 
-7. **Affiliate Navigation:** Clicking an affiliate name navigates to the Gallery page and displays that affiliate's photographs (supports all 12 affiliates).
+7. **Affiliates:** The page uses responsive cards. Six low-quality poster crops
+   are represented by neutral placeholders pending clearer originals; the
+   listing does not imply endorsement or accreditation.
 
 ## Known Limitations
 
-- Application submission API not yet implemented (Phase 7)
-- Database tables not yet created in Supabase (awaiting owner deployment)
-- No admin interface for reviewing applications (Phase 8)
-- No payment processing (expressly excluded)
-- No duplicate submission prevention at database level (API-enforced)
-- AI agent has per-process request limits (not shared across instances)
+- Database deployment, private bucket creation, and server secret configuration
+  require an authorized Supabase administrator.
+- End-to-end application persistence and uploads cannot be verified until that
+  deployment is complete.
+- Live admissions administrator authorization and notification retries need
+  end-to-end verification after deployment.
+- Payment verification remains manual; no payment gateway is integrated.
 
 ## Development Notes
 
@@ -216,43 +236,36 @@ Services has been completely removed from:
 If you find a Services link, it's a bug - please report it.
 
 ### Design System
-- Colors: Green (#2d5016), White (#ffffff), Red (accent), Faded-green backgrounds
+- Colors: Lemon Green (#B7D832), Deep Lemon Green (#829F18), Soft Lemon Green
+  (#F1F7D8), Very Light Green (#F8FBEF), White (#FFFFFF), Dark Text (#17210B)
 - Font: System sans-serif stack
 - Layout: Responsive, mobile-first
 - Accessibility: Keyboard navigation, visible focus states, reduced-motion support
 
 ## Testing
 
-### Build & Lint
+### Automated checks
+
 ```bash
-npm run build    # Must pass
-npm run lint     # Must pass
-npm run typecheck # Must pass (zero errors)
+npm run lint
+npm run typecheck
+npm run build
+node --test scripts/test-admissions.cjs
+npm run verify:database
 ```
 
-### Manual Testing
-- [ ] Navigation works (7 items, correct order)
-- [ ] All 5 programme pages display correctly
-- [ ] Registration form validates input
-- [ ] All dropdown sections work
-- [ ] Affiliate logos display correctly
-- [ ] Contact Us page loads
-- [ ] AI agent responds (if OPENAI_API_KEY set)
-
-### Phase 7 Testing (After Implementation)
-- [ ] Application submission saves to database
-- [ ] Documents upload to private storage
-- [ ] Application reference generated and displayed
-- [ ] All 5 programme submission flows work
-- [ ] Verification queries show saved data
+The database verifier is read-only. Until Supabase schema, private Storage, and
+server credentials are configured, it is expected to report missing resources;
+do not treat that result as a successful admissions deployment.
 
 ## Support
 
 For questions about:
-- **Setup:** See [DEPLOYMENT_INSTRUCTIONS.md](./DEPLOYMENT_INSTRUCTIONS.md)
-- **Phase 7 Implementation:** See [PHASE_7_IMPLEMENTATION_GUIDE.md](./PHASE_7_IMPLEMENTATION_GUIDE.md)
-- **Project Status:** See [PHASE_6_COMPLETION_SUMMARY.md](./PHASE_6_COMPLETION_SUMMARY.md)
-- **Troubleshooting:** See [DEPLOYMENT_INSTRUCTIONS.md](./DEPLOYMENT_INSTRUCTIONS.md#troubleshooting)
+- **Local setup:** See [QUICK_START.md](./QUICK_START.md)
+- **Supabase setup and verification:** See
+  [ADMISSIONS_SETUP_GUIDE.md](./ADMISSIONS_SETUP_GUIDE.md)
+- **Admissions schema and Storage policy:** See the
+  [versioned migration](./supabase/migrations/20261125000000_admissions.sql)
 
 ## Attribution
 

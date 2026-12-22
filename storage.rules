@@ -1,0 +1,21 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /registrations/{registrationId}/{documentType} {
+      allow create: if registrationId.matches('^[A-Za-z0-9]{20}$')
+        && documentType in [
+          'o_level_results',
+          'basic_certificate',
+          'diploma_certificate'
+        ]
+        && request.resource.size > 0
+        && request.resource.size <= 10485760
+        && request.resource.contentType in [
+          'application/pdf',
+          'image/jpeg',
+          'image/png'
+        ];
+    }
+  }
+}

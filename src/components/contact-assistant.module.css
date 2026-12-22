@@ -10,11 +10,11 @@
   justify-content: center;
   gap: 0.65rem;
   padding: 0.75rem 1.15rem;
-  border: 1px solid rgb(255 255 255 / 28%);
+  border: 1px solid rgb(23 33 11 / 30%);
   border-radius: 999px;
   background: var(--color-green-deep);
-  box-shadow: 0 0.75rem 2rem rgb(18 60 50 / 24%);
-  color: white;
+  box-shadow: 0 0.75rem 2rem rgb(23 33 11 / 18%);
+  color: var(--color-ink);
   cursor: pointer;
   font: inherit;
   font-size: 0.9rem;
@@ -28,7 +28,7 @@
 .launcher:hover {
   transform: translateY(-2px);
   background: var(--color-green-primary);
-  box-shadow: 0 1rem 2rem rgb(18 60 50 / 30%);
+  box-shadow: 0 1rem 2rem rgb(23 33 11 / 24%);
 }
 
 .launcherIcon {
@@ -39,8 +39,8 @@
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: rgb(255 255 255 / 14%);
-  color: var(--color-green-pale);
+  background: rgb(255 255 255 / 55%);
+  color: var(--color-ink);
   font-size: 1rem;
 }
 
@@ -85,7 +85,7 @@
   border: 1px solid var(--color-green-border);
   border-radius: 1.25rem;
   background: white;
-  box-shadow: 0 1.25rem 3.5rem rgb(18 60 50 / 25%);
+  box-shadow: 0 1.25rem 3.5rem rgb(23 33 11 / 20%);
   animation: assistant-enter 180ms ease-out both;
 }
 
@@ -98,7 +98,7 @@
   padding: 1rem 1rem 0.9rem;
   border-bottom: 1px solid rgb(255 255 255 / 14%);
   background: var(--color-green-deep);
-  color: white;
+  color: var(--color-ink);
 }
 
 .panelTitle {
@@ -111,7 +111,7 @@
 
 .panelSubtitle {
   margin: 0.15rem 0 0;
-  color: var(--color-green-pale);
+  color: var(--color-ink);
   font-size: 0.75rem;
   line-height: 1.4;
 }
@@ -123,10 +123,10 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgb(255 255 255 / 35%);
+  border: 1px solid rgb(23 33 11 / 35%);
   border-radius: 0.75rem;
   background: transparent;
-  color: white;
+  color: var(--color-ink);
   cursor: pointer;
   font-size: 1.25rem;
 }
@@ -178,7 +178,7 @@
   border-color: var(--color-green-deep);
   border-radius: 1rem 1rem 0.3rem 1rem;
   background: var(--color-green-deep);
-  color: white;
+  color: var(--color-ink);
 }
 
 .options {
@@ -263,7 +263,7 @@
   border: 0;
   border-radius: 0.75rem;
   background: var(--color-green-primary);
-  color: white;
+  color: var(--color-ink);
   cursor: pointer;
   font: inherit;
   font-size: 0.9rem;

@@ -77,10 +77,15 @@ export default function AboutUsPage() {
                 Our Vision
               </h2>
               <p className="mt-3 leading-7 text-muted">
-                To advance the research, development, reorientation and
-                promotion of natural and alternative medicine through training,
-                education and modern biotechnology, contributing to quality,
-                accessible and affordable healthcare for humanity.
+                sustainable healthcare.
+              </p>
+              <p className="mt-3 leading-7 text-muted">
+                We aspire to advance the recognition and development of natural
+                medicine through quality education, scientific research and the
+                responsible preservation of indigenous healing knowledge. We aim
+                to contribute to a future where traditional knowledge and modern
+                scientific understanding work together to improve healthcare for
+                communities across Africa and beyond.
               </p>
             </section>
             <section aria-labelledby="mission-heading" id="our-mission">
@@ -88,26 +93,43 @@ export default function AboutUsPage() {
                 Our Mission
               </h2>
               <p className="mt-3 leading-7 text-muted">
-                To provide professional training and education, promote skill
-                acquisition and capacity development, support medicinal plant
-                cultivation for natural medicine practitioners, and collaborate
-                with organisations and international institutions to advance
-                natural and alternative medicine.
+                To train competent, ethical and research-driven natural
+                medicine practitioners through evidence-based education,
+                practical clinical training, and innovation.
+              </p>
+              <p className="mt-3 leading-7 text-muted">
+                We are committed to providing quality learning experiences that
+                strengthen students&apos; knowledge and practical skills in
+                natural medicine. Through professional training, research
+                activities, practical clinical exposure and innovative learning
+                methods, we seek to develop practitioners who understand the
+                responsible application of natural medicine and its contribution
+                to healthcare.
               </p>
             </section>
           </div>
 
-          <section aria-labelledby="goal-heading" id="our-goal">
-            <h2 className="text-2xl font-bold text-ink" id="goal-heading">
-              Our Goal
+          <section aria-labelledby="approach-heading" id="our-approach">
+            <h2 className="text-2xl font-bold text-ink" id="approach-heading">
+              Our Approach
             </h2>
             <p className="mt-3 leading-7 text-muted">
-              Green Centre aims to contribute to the advancement of natural and
-              alternative medicine by supporting education, research, practitioner
-              development and the responsible application of modern technology.
+              Combining traditional Nigerian herbal knowledge with modern
+              scientific research to deliver holistic, safe, and locally
+              relevant healthcare training. Our programs emphasize hands-on
+              clinical practice, community health outreach, and rigorous
+              evidence-based research.
             </p>
-          </section>
-        </div>
+            <p className="mt-3 leading-7 text-muted">
+              We bring together indigenous knowledge, scientific investigation
+              and practical learning to help students develop a deeper
+              understanding of natural medicine. Through practical
+              demonstrations, clinical learning experiences, community
+              engagement and research activities, we promote responsible
+              knowledge development and the application of natural medicine to
+              relevant healthcare needs.
+            </p>
+          </section>        </div>
 
         <section
           aria-labelledby="explore-heading"

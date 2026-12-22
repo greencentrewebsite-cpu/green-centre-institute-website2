@@ -7,10 +7,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "verify:database": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types scripts/verify-database.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",
+    "firebase": "^13.4.0",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0"

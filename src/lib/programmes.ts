@@ -7,15 +7,47 @@ export const programmeIds = [
 ] as const;
 
 export type ProgrammeId = (typeof programmeIds)[number];
+export type ApplicationRoute = "standard" | "alternative" | "direct-entry";
+
+export type PostgraduateSpecialisation = {
+  code: string;
+  title: string;
+};
+
+export const postgraduateSpecialisations: PostgraduateSpecialisation[] = [
+  {
+    code: "msc-public-health-epidemiology",
+    title: "M.Sc in Public Health and Epidemiology",
+  },
+  {
+    code: "phd-public-health-epidemiology",
+    title: "PhD in Public Health and Epidemiology",
+  },
+  ...(["Acupuncture", "Naturopathy", "Osteopathy", "Chiropractic", "Herbal Medicine"] as const).flatMap(
+    (specialisation) =>
+      (["M.Sc", "PhD", "Doctorate"] as const).map((qualification) => ({
+        code: `${qualification.toLowerCase().replace(".", "")}-${specialisation.toLowerCase().replaceAll(" ", "-")}`,
+        title: `${qualification} in ${specialisation}`,
+      })),
+  ),
+  {
+    code: "other-related-specialisations",
+    title: "Other related specialisations",
+  },
+];
 
 export type ProgrammeInfo = {
   id: ProgrammeId;
   title: string;
   route: string;
   aliases?: readonly string[];
-  overview: string;
+  introduction: string;
   duration: string;
-  description: string;
+  eligibility: string[];
+  learningActivities: string[];
+  teachingMethod?: string;
+  award?: string;
+  courses?: string[];
   image: string;
   imageAlt: string;
 };
@@ -26,59 +58,116 @@ const normalizeProgrammeReference = (value: string) =>
 export const programmes: Record<ProgrammeId, ProgrammeInfo> = {
   basic: {
     id: "basic",
-    title: "Basic Professional Certificate Program in Natural Medicine and TCM",
+    title: "BASIC PROFESSIONAL CERTIFICATE PROGRAM IN NATURAL MEDICINE AND TCM",
     route: "/programmes/basic",
-    overview:
-      "Programme-specific information for the Basic Professional Certificate Programme is being prepared for institute approval.",
-    duration: "4 months",
-    description: "An introduction to the foundations of natural medicine and traditional Chinese medicine.",
+    introduction:
+      "This program is aimed at bringing students/practitioners to basic knowledge of Natural/Traditional Medicine practice.",
+    duration: "6 months",
+    eligibility: ["No O-Level result is required."],
+    learningActivities: [
+      "Lectures",
+      "Assignments",
+      "Practicals",
+      "Group research activities",
+    ],
+    teachingMethod: "Online and physical classes.",
+    award: "Basic Professional Certificate in Natural Medicine.",
     image: "/images/programmes/Basic Programme.jpg",
     imageAlt: "Students writing in a natural medicine classroom",
   },
   diploma: {
     id: "diploma",
-    title: "Diploma in Natural and Complementary Medicine",
+    title: "DIPLOMA IN NATURAL AND COMPLEMENTARY MEDICINE",
     route: "/programmes/diploma",
-    overview:
-      "Programme-specific information for the Diploma Programme is being prepared for institute approval.",
-    duration: "8 months",
-    description: "Structured learning in natural medicine and professional development. Available via standard route (O-Level results) or alternative route (Basic certificate).",
+    introduction:
+      "This is a full Academic Diploma certificate program which is aimed at making sure that students/practitioners come to terms with the National and International requirements for the practice of Natural Medicine.",
+    duration: "16 months regular route; 10 months for Basic Professional Certificate holders.",
+    eligibility: [
+      "Regular route: five O-Level credit passes.",
+      "Alternative route: holders of a Basic Professional Certificate may apply.",
+      "A three-month internship at approved Natural Medicine centres follows training.",
+    ],
+    learningActivities: [
+      "Lectures",
+      "Assignments",
+      "Practicals",
+      "Field research works",
+      "Individual research on ethnomedicine",
+      "Other related academic activities",
+    ],
+    teachingMethod: "Online and physical classes.",
+    award:
+      "Diploma in Natural and Complementary Medicine from ICT University, Cameroon campus, on completion.",
     image: "/images/programmes/Graduates in Green and Blue Rows.jpg",
     imageAlt: "Graduates gathered in rows",
   },
   bsc: {
     id: "bsc",
-    title: "Degree Program (B.Sc in Public Health and Complementary Medicine)",
+    title: "DEGREE PROGRAM (B.SC IN PUBLIC HEALTH AND COMPLEMENTARY MEDICINE)",
     route: "/programmes/bsc",
     aliases: ["/programmes/bsc-degree", "bsc-degree"],
-    overview:
-      "Programme-specific information for the B.Sc Degree Programme is being prepared for institute approval.",
-    duration: "1 year",
-    description: "Degree-level study in public health and complementary medicine with academic inquiry. Available via standard route (O-Level results) or direct-entry route (Diploma certificate).",
+    introduction:
+      "This programme is an integration of public health knowledge and complementary medicine.",
+    duration: "Four years regular; two years for Diploma certificate holders through direct entry.",
+    eligibility: [
+      "Regular route: five O-Level credit passes in Physics, Chemistry, Biology, Mathematics, and English Language.",
+      "Direct-entry route: Diploma certificate holders may apply.",
+    ],
+    learningActivities: [
+      "Lectures",
+      "Practicals",
+      "Research tours",
+      "Laboratory practicals",
+      "Clinicals",
+      "Other related activities",
+    ],
+    teachingMethod: "Online and physical classes.",
+    award:
+      "Bachelor of Science degree in Public Health and Complementary Medicine from ICT University, Cameroon campus.",
     image: "/images/programmes/bsc programme.JPG",
-    imageAlt: "A group in white coats outside the Nigeria Natural Medicine Development Agency",
+    imageAlt:
+      "A group in white coats outside the Nigeria Natural Medicine Development Agency",
   },
   postgraduate: {
     id: "postgraduate",
-    title: "Post Graduate Programs",
+    title: "POSTGRADUATE PROGRAMS",
     route: "/programmes/postgraduate",
-    overview:
-      "Programme-specific information for Post Graduate Programs is being prepared for institute approval.",
-    duration: "Duration to be decided by the Institute",
-    description: "Advanced postgraduate qualifications including Masters, PhD, and specialized certifications. Specific document requirements depend on the chosen specialization.",
-    image: "/images/programmes/Master Programme.jpg",
+    introduction:
+      "This programme covers various Natural Medicine and other medicinal specialisations. Some programmes may run concurrently depending on the applicant's application. Programmes run in ICT University and other affiliate universities around the world.",
+    duration: "Depends on the selected programme; no fixed duration is specified.",
+    eligibility: [
+      "Requirements depend on the relevant previous qualification and selected programme.",
+      "Applicants should contact the Institute to confirm programme-specific requirements.",
+    ],
+    learningActivities: [],
+    courses: postgraduateSpecialisations.map(({ title }) => title),
+    image: "/images/programmes/post graduate programme.jpg",
     imageAlt: "Graduates in academic dress at a ceremony",
   },
   proficiency: {
     id: "proficiency",
-    title: "Other Certificates Programs (Proficiency)",
+    title: "OTHER CERTIFICATES PROGRAMS (Proficiency)",
     route: "/programmes/proficiency",
-    overview:
-      "Programme-specific information for Proficiency Certificate Programs is being prepared for institute approval.",
-    duration: "Varies by programme",
-    description: "Professional certifications and proficiency-level qualifications in specialized areas of natural and complementary medicine.",
-    image: "/images/programmes/doctotare programme.jpg",
-    imageAlt: "A group in academic dress gathered outside a building",
+    introduction:
+      "This is a short-term specialty training in other areas of Natural Medicine.",
+    duration: "6 weeks",
+    eligibility: ["No academic qualification or O-Level requirement."],
+    learningActivities: ["Purely practical."],
+    award: "Proficiency Certificate.",
+    courses: [
+      "Natural Diagnostic Methods (QRMA) – Quantum Resonance Analyzer.",
+      "Nature Cure Nutrition.",
+      "Natural Detoxification Program (GBR).",
+      "Massage Therapy.",
+      "Applied Acutherapy.",
+      "Traditional Chinese Medicine and Acupuncture.",
+      "Cupping Therapy.",
+      "Reflexology.",
+      "Traditional Practices of Natural Medicine.",
+      "Other related specialty areas.",
+    ],
+    image: "/images/programmes/Herbal Medicine Laboratory Research.jpg",
+    imageAlt: "Students learning in a herbal medicine laboratory",
   },
 };
 

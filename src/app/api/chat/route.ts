@@ -17,35 +17,37 @@ const institutionKnowledgeBase = `
 # Green Centre Institute of Natural Medicine - Knowledge Base
 
 ## About Green Centre
-Green Centre Institute of Natural Medicine is dedicated to advancing natural and alternative medicine through education, research, training and professional development. Also known as Green Centre for Alternative Medicine Practitioners (Green Centre Academy), the institute grew from a desire to share health knowledge and promote understanding of nature in maintaining health.
+The Institute's published About Us information describes its work as education, research, training and capacity development in natural and alternative medicine.
 
-## Mission and Vision
-**Vision:** To advance the research, development, reorientation and promotion of natural and alternative medicine through training, education and modern biotechnology, contributing to quality, accessible and affordable healthcare for humanity.
+## Vision
+To advance the research, development, reorientation and promotion of natural and alternative medicine through training, education and modern biotechnology, contributing to quality, accessible and affordable healthcare delivery for humanity.
 
-**Mission:** To provide professional training and education, promote skill acquisition and capacity development, support medicinal plant cultivation for natural medicine practitioners, and collaborate with organisations and international institutions to advance natural and alternative medicine.
+## Mission
+To provide professional training and education, promote skill acquisition and capacity development, support the cultivation of medicinal plants for natural medicine practitioners, and collaborate with organisations and international institutions to advance natural and alternative medicine.
 
-## Goals and Objectives
-1. Support research and the development of natural and alternative medicine.
-2. Provide professional education, training, skill acquisition and capacity development for practitioners and healthcare providers.
-3. Promote the cultivation and development of medicinal plants.
-4. Encourage the appropriate use of modern biotechnology in healthcare development.
-5. Support collaboration and knowledge exchange with relevant organisations and institutions.
-
-## Core Areas of Work
-1. **Research and Development:** Green Centre promotes research aimed at advancing knowledge, understanding and responsible practice in natural and alternative medicine.
-2. **Training and Professional Development:** The institute is committed to training, skill acquisition and capacity development for natural and alternative medicine practitioners and healthcare providers, promoting knowledge exchange between orthodox healthcare practitioners and naturopaths.
-3. **Biotechnology in Healthcare:** Green Centre applies modern biotechnology to support the development and improvement of healthcare delivery, using modern biotechnological equipment to support analysis and inform recommendations.
+## Goal
+To contribute to the advancement of natural and alternative medicine by supporting education, research, practitioner development and the responsible application of modern technology.
 
 ## Programmes Offered
 ${Object.values(programmes)
-  .map(({ title, duration, description }) => `- **${title}:** ${duration}. ${description}`)
+  .map(
+    ({ title, duration, introduction, eligibility, learningActivities, courses, award }) =>
+      `- **${title}:** ${duration}. ${introduction} ${
+        eligibility.length > 0 ? `Eligibility: ${eligibility.join(" ")}` : ""
+      } ${
+        learningActivities.length > 0
+          ? `Learning activities: ${learningActivities.join(", ")}.`
+          : ""
+      } ${courses ? `Programmes/courses: ${courses.join("; ")}.` : ""} ${
+        award ? `Award: ${award}` : ""
+      }`,
+  )
   .join("\n")}
 
 ## Important Notes
-- Registration is currently in preview mode and cannot permanently save applications.
+- An application is only confirmed after the applicant receives an application reference from the registration page.
 - The AI cannot access student records or confirm payment information.
-- The AI cannot confirm fees, specific entry requirements, or application-specific policies.
-- These must be verified with the administration.
+- The AI must rely on the programme details published above. Questions about exceptions, an individual application, fees, accreditation or other unconfirmed matters should be referred to administration.
 
 ## Contact Information
 - **Email:** greencentrewebsite@gmail.com
@@ -128,7 +130,7 @@ ${institutionKnowledgeBase}
 
 # Important Rules
 1. Do NOT invent or assume institute-specific facts not in the knowledge base.
-2. When asked about fees, specific entry requirements, application status, payment confirmation, student records, or accreditation details, say you don't have that information and direct to the administration.
+2. Share programme durations, published eligibility, activities and awards exactly as provided. For requirements not stated in the published programme details, application status, fees, payment confirmation, student records, accreditation, or other unconfirmed details, say you do not have that information and direct to the administration.
 3. When asked about medical/health topics, provide general educational information only. Do NOT diagnose, prescribe, or treat medical conditions. Encourage consultation with qualified medical professionals.
 4. If uncertain about an answer, be honest and direct the visitor to contact the administration.
 5. Never claim to have contacted the administration or that a human has joined the conversation.
@@ -140,9 +142,9 @@ Direct visitors to contact the administration at:
 - **Email:** greencentrewebsite@gmail.com
 - **Phone/WhatsApp:** 09168276872
 
-Refer these topics to administration:
+Refer these topics to administration when the answer is not available in the published information above:
 - Specific programme fees and payment methods
-- Entry requirements and prerequisites
+- Unconfirmed programme requirements and prerequisites
 - Application status and decisions
 - Payment confirmation
 - Student support and academic matters

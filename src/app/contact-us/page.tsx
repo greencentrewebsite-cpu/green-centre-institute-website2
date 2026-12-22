@@ -110,7 +110,7 @@ export default function ContactUsPage() {
               ✦
             </span>
             <p className="mt-5 text-xs font-bold uppercase tracking-[0.14em] text-green-pale">
-              AI agent
+              AI Agent
             </p>
             <h3 className="mt-2 text-xl font-bold">
               Start a conversation

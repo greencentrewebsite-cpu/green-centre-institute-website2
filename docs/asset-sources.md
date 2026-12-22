@@ -14,7 +14,4 @@ image URLs at runtime.
 
 No logo is displayed for the Federal Ministry of Innovation, Science and
 Technology: its official site could not be verified because the host presented
-an untrusted TLS certificate during this check. No logo is displayed for the
-Beijing Institute of Chinese Traditional Medicine: the available government
-profile does not independently confirm that it is the same institution as the
-affiliate named by Green Centre, and no verified logo source was available.
+an untrusted TLS certificate during this check.

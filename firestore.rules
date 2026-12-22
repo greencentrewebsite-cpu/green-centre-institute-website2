@@ -1,0 +1,259 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function validText(value, maximum) {
+      return value is string ? value.size() <= maximum : false;
+    }
+
+    function validCreditSubject(subject) {
+      return subject is map
+        ? subject.keys().hasAll(['subject', 'grade'])
+          ? subject.keys().hasOnly(['subject', 'grade'])
+            && validText(subject.subject, 100)
+            && subject.subject.size() > 0
+            && subject.grade is string
+            && subject.grade.matches('^(A1|B2|B3|C4|C5|C6|A|B|C|a1|b2|b3|c4|c5|c6|a|b|c)$')
+          : false
+        : false;
+    }
+
+    function validFiveCredits(subjects) {
+      return subjects is list && subjects.size() == 5
+        ? validCreditSubject(subjects[0])
+          && validCreditSubject(subjects[1])
+          && validCreditSubject(subjects[2])
+          && validCreditSubject(subjects[3])
+          && validCreditSubject(subjects[4])
+        : false;
+    }
+
+    function validDiplomaCredits(subjects) {
+      return validFiveCredits(subjects)
+        ? subjects[0].subject != subjects[1].subject
+          && subjects[0].subject != subjects[2].subject
+          && subjects[0].subject != subjects[3].subject
+          && subjects[0].subject != subjects[4].subject
+          && subjects[1].subject != subjects[2].subject
+          && subjects[1].subject != subjects[3].subject
+          && subjects[1].subject != subjects[4].subject
+          && subjects[2].subject != subjects[3].subject
+          && subjects[2].subject != subjects[4].subject
+          && subjects[3].subject != subjects[4].subject
+        : false;
+    }
+
+    function validBscCredits(subjects) {
+      return validFiveCredits(subjects)
+        ? subjects[0].subject == 'Physics'
+          && subjects[1].subject == 'Chemistry'
+          && subjects[2].subject == 'Biology'
+          && subjects[3].subject == 'Mathematics'
+          && subjects[4].subject == 'English Language'
+        : false;
+    }
+
+    function noOLevelSubjects(subjects) {
+      return subjects is list && subjects.size() == 0;
+    }
+
+    function validProgrammeRoute(data) {
+      return data.programmeId == 'basic'
+        ? data.applicationRoute == 'standard'
+          && noOLevelSubjects(data.oLevelSubjects)
+        : data.programmeId == 'diploma'
+          ? data.applicationRoute == 'standard'
+            ? validDiplomaCredits(data.oLevelSubjects)
+            : data.applicationRoute == 'alternative'
+              && noOLevelSubjects(data.oLevelSubjects)
+          : data.programmeId == 'bsc'
+            ? data.applicationRoute == 'standard'
+              ? validBscCredits(data.oLevelSubjects)
+              : data.applicationRoute == 'direct-entry'
+                && noOLevelSubjects(data.oLevelSubjects)
+            : data.programmeId in ['postgraduate', 'proficiency']
+              && data.applicationRoute == 'standard'
+              && noOLevelSubjects(data.oLevelSubjects);
+    }
+
+    function validAttachment(data, registrationId, expectedType) {
+      return data.documents is list && data.documents.size() == 1
+        ? data.documents[0] is map
+          ? data.documents[0].keys().hasAll([
+              'documentType',
+              'fileName',
+              'contentType',
+              'fileSize',
+              'storagePath'
+            ])
+            ? data.documents[0].keys().hasOnly([
+                'documentType',
+                'fileName',
+                'contentType',
+                'fileSize',
+                'storagePath'
+              ])
+              && data.documents[0].documentType == expectedType
+              && validText(data.documents[0].fileName, 500)
+              && data.documents[0].contentType in [
+                'application/pdf',
+                'image/jpeg',
+                'image/png'
+              ]
+              && data.documents[0].fileSize is int
+              && data.documents[0].fileSize > 0
+              && data.documents[0].fileSize <= 10485760
+              && data.documents[0].storagePath
+                == 'registrations/' + registrationId + '/' + expectedType
+            : false
+          : false
+        : false;
+    }
+
+    function validDocuments(data, registrationId) {
+      let expectedType = data.programmeId == 'diploma'
+        ? data.applicationRoute == 'alternative'
+          ? 'basic_certificate'
+          : 'o_level_results'
+        : data.programmeId == 'bsc'
+          ? data.applicationRoute == 'direct-entry'
+            ? 'diploma_certificate'
+            : 'o_level_results'
+          : '';
+      return expectedType == ''
+        ? data.documents is list && data.documents.size() == 0
+        : validAttachment(data, registrationId, expectedType);
+    }
+
+    function validRegistrationFields(data, registrationId) {
+      return validText(data.fullName, 150)
+        && data.fullName.size() > 0
+        && validText(data.phone, 64)
+        && data.phone.size() > 0
+        && validText(data.whatsapp, 64)
+        && data.whatsapp.size() > 0
+        && validText(data.email, 254)
+        && data.email.size() > 0
+        && validText(data.country, 100)
+        && data.country.size() > 0
+        && validText(data.residentialAddress, 500)
+        && data.residentialAddress.size() > 0
+        && validText(data.previousInstitution, 250)
+        && data.previousInstitution.size() > 0
+        && validText(data.qualifications, 2000)
+        && (
+          data.programmeId == 'proficiency'
+          || data.qualifications.size() > 0
+        )
+        && validProgrammeRoute(data)
+        && validDocuments(data, registrationId)
+        && data.submittedAt is timestamp
+        && data.submittedAt == request.time;
+    }
+
+    function validRegistration(data, registrationId) {
+      return data.keys().hasAll([
+          'programmeId',
+          'applicationRoute',
+          'fullName',
+          'phone',
+          'whatsapp',
+          'email',
+          'country',
+          'residentialAddress',
+          'previousInstitution',
+          'qualifications',
+          'oLevelSubjects',
+          'documents',
+          'submittedAt'
+        ])
+        ? data.keys().hasOnly([
+            'programmeId',
+            'applicationRoute',
+            'fullName',
+            'phone',
+            'whatsapp',
+            'email',
+            'country',
+            'residentialAddress',
+            'previousInstitution',
+            'qualifications',
+            'oLevelSubjects',
+            'documents',
+            'submittedAt'
+          ])
+          ? validRegistrationFields(data, registrationId)
+          : false
+        : false;
+    }
+
+    match /registrations/{registrationId} {
+      allow create: if registrationId.matches('^[A-Za-z0-9]{20}$')
+        && validRegistration(request.resource.data, registrationId);
+      allow read: if request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      allow update: if request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'statusUpdatedAt', 'statusUpdatedBy'])
+        && request.resource.data.status in [
+          'new', 'under_review', 'accepted', 'rejected', 'waitlisted'
+        ]
+        && request.resource.data.statusUpdatedAt == request.time
+        && request.resource.data.statusUpdatedBy == request.auth.uid;
+      allow delete: if false;
+    }
+
+    function isEventAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'greencentrewebsite@gmail.com'
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function validEvent(data) {
+      return data.keys().hasAll([
+          'title', 'category', 'description', 'startsAt', 'endsAt', 'venue',
+          'onlineMeetingDetails', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'category', 'description', 'startsAt', 'endsAt', 'venue',
+          'onlineMeetingDetails', 'status', 'createdAt', 'updatedAt'
+        ])
+        && validText(data.title, 200) && data.title.size() > 0
+        && data.category in [
+          'Basic programmes', 'Diploma programmes', 'BSc programmes',
+          "Master's programmes", 'Postgraduate lectures', 'Training sessions',
+          'Workshops', 'Seminars', 'Other institutional activities'
+        ]
+        && validText(data.description, 5000) && data.description.size() > 0
+        && data.startsAt is timestamp
+        && (data.endsAt == null || (data.endsAt is timestamp && data.endsAt > data.startsAt))
+        && validText(data.venue, 300) && data.venue.size() > 0
+        && validText(data.onlineMeetingDetails, 2000)
+        && data.status in ['draft', 'published']
+        && data.createdAt is timestamp && data.updatedAt is timestamp;
+    }
+
+    match /events/{eventId} {
+      allow read: if resource.data.status == 'published' || isEventAdmin();
+      allow create: if isEventAdmin()
+        && validEvent(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isEventAdmin()
+        && validEvent(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isEventAdmin();
+    }
+
+    // Administrator allow-list. Each document ID is a Firebase Auth UID.
+    // A signed-in user can read only their own entry, so the dashboard can
+    // confirm its own access. Clients can never create, change or delete
+    // entries; they are provisioned from the Firebase Console or Admin SDK.
+    match /admins/{adminUid} {
+      allow read: if request.auth != null && request.auth.uid == adminUid;
+      allow create, update, delete: if false;
+    }
+  }
+}

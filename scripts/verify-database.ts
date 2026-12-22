@@ -1,195 +1,263 @@
-#!/usr/bin/env ts-node
+#!/usr/bin/env node
 
-/**
- * Green Centre Admissions Database Verification Script
- *
- * Checks:
- * 1. Supabase connection
- * 2. Database tables exist
- * 3. Programmes data loaded
- * 4. RLS policies configured
- * 5. Storage bucket exists
- * 6. Storage policies configured
- *
- * Run: npx ts-node scripts/verify-database.ts
- */
-
+import { createRequire } from "node:module";
 import { createClient } from "@supabase/supabase-js";
 
-// Colors for console output
-const colors = {
-  reset: "\x1b[0m",
-  red: "\x1b[31m",
-  green: "\x1b[32m",
-  yellow: "\x1b[33m",
-  blue: "\x1b[34m",
-};
+const require = createRequire(import.meta.url);
+const { loadEnvConfig } = require("@next/env") as typeof import("@next/env");
 
-const log = {
-  success: (msg: string) => console.log(`${colors.green}✅ ${msg}${colors.reset}`),
-  error: (msg: string) => console.log(`${colors.red}❌ ${msg}${colors.reset}`),
-  warn: (msg: string) => console.log(`${colors.yellow}⚠️  ${msg}${colors.reset}`),
-  info: (msg: string) => console.log(`${colors.blue}ℹ️  ${msg}${colors.reset}`),
-  title: (msg: string) => console.log(`\n${colors.blue}${msg}${colors.reset}`),
-};
+loadEnvConfig(process.cwd());
+
+const expectedProgrammes = [
+  {
+    id: "basic",
+    title: "BASIC PROFESSIONAL CERTIFICATE PROGRAM IN NATURAL MEDICINE AND TCM",
+  },
+  {
+    id: "diploma",
+    title: "DIPLOMA IN NATURAL AND COMPLEMENTARY MEDICINE",
+  },
+  {
+    id: "bsc",
+    title: "DEGREE PROGRAM (B.SC IN PUBLIC HEALTH AND COMPLEMENTARY MEDICINE)",
+  },
+  { id: "postgraduate", title: "POSTGRADUATE PROGRAMS" },
+  {
+    id: "proficiency",
+    title: "OTHER CERTIFICATES PROGRAMS (Proficiency)",
+  },
+];
+
+const expectedSpecialisations = [
+  ["msc-public-health-epidemiology", "M.Sc in Public Health and Epidemiology"],
+  ["phd-public-health-epidemiology", "PhD in Public Health and Epidemiology"],
+  ["msc-acupuncture", "M.Sc in Acupuncture"],
+  ["phd-acupuncture", "PhD in Acupuncture"],
+  ["doctorate-acupuncture", "Doctorate in Acupuncture"],
+  ["msc-naturopathy", "M.Sc in Naturopathy"],
+  ["phd-naturopathy", "PhD in Naturopathy"],
+  ["doctorate-naturopathy", "Doctorate in Naturopathy"],
+  ["msc-osteopathy", "M.Sc in Osteopathy"],
+  ["phd-osteopathy", "PhD in Osteopathy"],
+  ["doctorate-osteopathy", "Doctorate in Osteopathy"],
+  ["msc-chiropractic", "M.Sc in Chiropractic"],
+  ["phd-chiropractic", "PhD in Chiropractic"],
+  ["doctorate-chiropractic", "Doctorate in Chiropractic"],
+  ["msc-herbal-medicine", "M.Sc in Herbal Medicine"],
+  ["phd-herbal-medicine", "PhD in Herbal Medicine"],
+  ["doctorate-herbal-medicine", "Doctorate in Herbal Medicine"],
+  ["other-related-specialisations", "Other related specialisations"],
+] as const;
+
+const expectedTables = [
+  "programmes",
+  "applicants",
+  "academic_backgrounds",
+  "completed_programmes",
+  "postgraduate_specializations",
+  "applications",
+  "application_documents",
+] as const;
+
+function logStatus(label: string, success: boolean, detail: string) {
+  const marker = success ? "PASS" : "CHECK";
+  console.log(`[${marker}] ${label}: ${detail}`);
+}
 
 async function verifyDatabase() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const publicKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const adminKey =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SECRET_KEY;
 
-  if (!url || !anonKey) {
-    log.error("Environment variables not configured");
-    log.error("Required: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY");
-    process.exit(1);
+  if (!url || !publicKey) {
+    console.error(
+      "Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY.",
+    );
+    process.exitCode = 1;
+    return;
   }
 
-  // Initialize Supabase client
-  const supabase = createClient(url, anonKey);
+  const supabaseUrl = url.replace(/\/rest\/v1\/?$/, "").replace(/\/+$/, "");
+  const client = createClient(
+    supabaseUrl,
+    adminKey ?? publicKey,
+    {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+      },
+    },
+  );
 
-  log.title("1. SUPABASE CONNECTION");
+  console.log(
+    `Using ${adminKey ? "server admin credentials" : "public read-only credentials"}.`,
+  );
 
   try {
-    const { data, error } = await supabase.from("programmes").select("id").limit(1);
-    if (error) throw error;
-    log.success("Connected to Supabase");
-  } catch (err: any) {
-    log.error(`Connection failed: ${err.message}`);
-    process.exit(1);
+    const response = await fetch(`${supabaseUrl}/auth/v1/health`, {
+      headers: { apikey: publicKey },
+      signal: AbortSignal.timeout(10_000),
+    });
+    logStatus(
+      "Supabase API connection",
+      response.ok,
+      `Auth health endpoint returned HTTP ${response.status}`,
+    );
+    if (!response.ok) process.exitCode = 1;
+  } catch (error) {
+    logStatus(
+      "Supabase API connection",
+      false,
+      error instanceof Error ? error.message : "request failed",
+    );
+    process.exitCode = 1;
   }
 
-  // Check tables
-  log.title("2. DATABASE TABLES");
-
-  const tables = [
-    "programmes",
-    "applicants",
-    "academic_backgrounds",
-    "completed_programmes",
-    "applications",
-    "application_documents",
-  ];
-
-  for (const table of tables) {
-    try {
-      const { data, error } = await supabase.from(table).select("*").limit(1);
-      if (error && error.code !== "PGRST116") throw error; // PGRST116 = no rows, which is OK
-      log.success(`Table "${table}" exists`);
-    } catch (err: any) {
-      log.error(`Table "${table}" not found: ${err.message}`);
-    }
+  const tableResults = new Map<string, boolean>();
+  for (const table of expectedTables) {
+    const { error } = await client.from(table).select("id").limit(0);
+    const exists = !error;
+    tableResults.set(table, exists);
+    logStatus(
+      `Table ${table}`,
+      exists,
+      exists
+        ? "available"
+        : error.code === "PGRST205"
+          ? "not found in the public schema"
+          : `not verified (${error.code ?? "query error"})`,
+    );
   }
 
-  // Check programmes data
-  log.title("3. PROGRAMMES DATA");
-
-  try {
-    const { data: programmes, error } = await supabase
+  let allProgrammesMatch = false;
+  let allSpecialisationsMatch = false;
+  let privateDocumentsBucketReady = false;
+  if (tableResults.get("programmes")) {
+    const { data, error } = await client
       .from("programmes")
-      .select("id, title, duration")
+      .select("id, title")
       .order("id");
 
-    if (error) throw error;
-
-    const expectedProgrammes = ["basic", "diploma", "bsc", "postgraduate", "proficiency"];
-    const foundProgrammes = (programmes as any[] | null)?.map((p: any) => p.id) || [];
-    const allFound = expectedProgrammes.every((p) => foundProgrammes.includes(p));
-
-    if (Array.isArray(programmes) && programmes.length === 5 && allFound) {
-      log.success(`All 5 official programmes loaded`);
-      programmes.forEach((p: any) => {
-        log.info(`  • ${p.id}: ${p.title} (${p.duration})`);
-      });
+    if (error) {
+      logStatus(
+        "Programme reference data",
+        false,
+        `query failed (${error.code ?? "query error"})`,
+      );
     } else {
-      log.warn(`Expected 5 programmes: ${expectedProgrammes.join(", ")}`);
-      log.warn(`Found ${(programmes as any[] | null)?.length || 0} programmes: ${foundProgrammes.join(", ")}`);
+      const rows = Array.isArray(data) ? data : [];
+      allProgrammesMatch =
+        rows.length === expectedProgrammes.length &&
+        expectedProgrammes.every((programme) =>
+          rows.some(
+            (row) =>
+              row.id === programme.id && row.title === programme.title,
+          ),
+        );
+      logStatus(
+        "Programme reference data",
+        allProgrammesMatch,
+        `${rows.length} row(s); expected five exact official titles`,
+      );
     }
-  } catch (err: any) {
-    log.error(`Cannot query programmes: ${err.message}`);
+  } else {
+    logStatus(
+      "Programme reference data",
+      false,
+      "not checked because the programmes table is unavailable",
+    );
   }
 
-  // Check RLS status
-  log.title("4. ROW LEVEL SECURITY");
-
-  try {
-    const { data: result, error } = await supabase.rpc("show", {
-      query:
-        "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND rowsecurity = true",
-    } as any);
-
-    log.info("RLS check requires admin access (cannot verify with anon key)");
-    log.warn("Please verify manually in Supabase console");
-  } catch (err: any) {
-    log.warn("RLS status check requires admin credentials");
+  if (tableResults.get("postgraduate_specializations")) {
+    const { data, error } = await client
+      .from("postgraduate_specializations")
+      .select("code, title");
+    const rows = Array.isArray(data) ? data : [];
+    allSpecialisationsMatch =
+      !error &&
+      rows.length === expectedSpecialisations.length &&
+      expectedSpecialisations.every(([code, title]) =>
+        rows.some(
+          (row) => row.code === code && row.title === title,
+        ),
+      );
+    logStatus(
+      "Postgraduate reference data",
+      allSpecialisationsMatch,
+      error
+        ? `query failed (${error.code ?? "query error"})`
+        : `${rows.length} row(s); expected ${expectedSpecialisations.length}`,
+    );
+  } else {
+    logStatus(
+      "Postgraduate reference data",
+      false,
+      "not checked because the specialisations table is unavailable",
+    );
   }
 
-  // Storage bucket check
-  log.title("5. STORAGE BUCKET");
-
-  try {
-    const { data: buckets, error } = await supabase.storage.listBuckets();
-
-    if (error) throw error;
-
-    const docBucket = buckets?.find((b: any) => b.name === "documents");
-
-    if (docBucket) {
-      log.success(`Storage bucket "documents" exists (${docBucket.public ? "public" : "private"})`);
+  const { data: buckets, error: bucketError } =
+    await client.storage.listBuckets();
+  if (bucketError) {
+    logStatus(
+      "Private documents bucket",
+      false,
+      `not verifiable with these credentials (${bucketError.name || "storage error"})`,
+    );
+  } else {
+    const documentsBucket = buckets.find(
+      (bucket) => bucket.name === "documents",
+    );
+    if (!documentsBucket) {
+      logStatus(
+        "Private documents bucket",
+        false,
+        adminKey
+          ? "not found with server admin credentials"
+          : "not listed with public credentials; existence and privacy cannot be verified",
+      );
+    } else if (documentsBucket.public) {
+      logStatus(
+        "Private documents bucket",
+        false,
+        "exists but is PUBLIC; change it to private",
+      );
     } else {
-      log.error(`Storage bucket "documents" not found`);
-      log.info(`Available buckets: ${buckets?.map((b: any) => b.name).join(", ") || "none"}`);
-    }
-  } catch (err: any) {
-    log.error(`Cannot access storage: ${err.message}`);
-  }
-
-  // Test insert capability
-  log.title("6. WRITE PERMISSIONS");
-
-  try {
-    const testEmail = `test-${Date.now()}@example.com`;
-    const { data, error } = await supabase.from("applicants").insert([
-      {
-        full_legal_name: "Test Applicant",
-        date_of_birth: "1990-01-01",
-        gender: "Other",
-        email: testEmail,
-        phone: "+1-555-0100",
-        whatsapp: "+1-555-0100",
-        residential_address: "123 Test St",
-        state_or_region: "Test",
-        country: "Test",
-      },
-    ]);
-
-    if (error) throw error;
-
-    log.success("Can insert test applicant (anonymous write allowed)");
-
-    // Clean up
-    if (data && Array.isArray(data) && (data as any[]).length > 0) {
-      const testId = (data[0] as any).id;
-      await supabase.from("applicants").delete().eq("id", testId);
-      log.info("  Test data cleaned up");
-    }
-  } catch (err: any) {
-    if (err.message.includes("row-level security")) {
-      log.warn("Anonymous writes blocked by RLS (this is expected for applicants table)");
-    } else {
-      log.error(`Cannot insert test data: ${err.message}`);
+      privateDocumentsBucketReady = Boolean(adminKey);
+      logStatus(
+        "Private documents bucket",
+        privateDocumentsBucketReady,
+        adminKey
+          ? "exists and is private"
+          : "listed as private, but confirm with server admin credentials",
+      );
     }
   }
 
-  log.title("VERIFICATION COMPLETE");
-  console.log("");
-  log.info("For full setup, run:");
-  log.info("  1. Execute ADMISSIONS_SCHEMA.sql in Supabase SQL Editor");
-  log.info("  2. Create 'documents' Storage bucket (Private)");
-  log.info("  3. Execute STORAGE_POLICIES.sql in SQL Editor");
-  log.info("  4. See ADMISSIONS_SETUP_GUIDE.md for detailed instructions");
-  console.log("");
+  logStatus(
+    "Database RLS and storage policies",
+    false,
+    "not exposed by the public API; inspect the Supabase dashboard or run the read-only SQL checks in ADMISSIONS_SETUP_GUIDE.md",
+  );
+  console.log(
+    "No applicant records, documents, or other database data were written or deleted by this verification.",
+  );
+
+  if (
+    [...tableResults.values()].some((exists) => !exists) ||
+    !allProgrammesMatch ||
+    !allSpecialisationsMatch ||
+    !privateDocumentsBucketReady
+  ) {
+    process.exitCode = 1;
+  }
 }
 
-verifyDatabase().catch((err) => {
-  log.error(`Verification failed: ${err.message}`);
-  process.exit(1);
+verifyDatabase().catch((error: unknown) => {
+  console.error(
+    "Database verification could not complete:",
+    error instanceof Error ? error.message : "unknown error",
+  );
+  process.exitCode = 1;
 });

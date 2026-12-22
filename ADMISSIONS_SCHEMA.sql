@@ -1,6 +1,8 @@
 -- =====================================================================
 -- GREEN CENTRE INSTITUTE ADMISSIONS DATABASE SCHEMA
 -- =====================================================================
+-- Historical schema reference. Do not apply this file alongside the versioned
+-- admissions migration in supabase/migrations; see ADMISSIONS_SETUP_GUIDE.md.
 -- 
 -- This migration creates the complete admissions management system for
 -- Green Centre Institute. It includes:
@@ -16,15 +18,15 @@
 -- 1. Basic Professional Certificate Program in Natural Medicine and TCM
 -- 2. Diploma in Natural and Complementary Medicine
 -- 3. Degree Program (B.Sc in Public Health and Complementary Medicine)
--- 4. Post Graduate Programs (contains specializations)
+-- 4. Postgraduate Programs (contains specializations)
 -- 5. Other Certificates Programs (Proficiency)
 --
--- Document requirements are programme-specific:
--- - Basic: Passport photograph only
--- - Diploma: Passport photo + O-Level results OR Basic certificate (alternative route)
--- - BSc: Passport photo + O-Level results OR Diploma certificate (direct-entry)
--- - Postgraduate: Passport photo + credentials (programme-specific, defined per specialization)
--- - Proficiency: Passport photograph only
+-- Additional documents are programme-specific:
+-- - Basic: no additional document required
+-- - Diploma: O-Level results OR Basic certificate (alternative route)
+-- - BSc: O-Level results OR Diploma certificate (direct-entry)
+-- - Postgraduate: no additional document requirement is assumed
+-- - Proficiency: no additional document required
 --
 -- Created: 2026-11-13
 -- Last Updated: 2026-11-13 (Corrected to actual programme categories)
@@ -38,7 +40,7 @@ CREATE TABLE IF NOT EXISTS programmes (
   title VARCHAR(250) NOT NULL UNIQUE,
   route VARCHAR(50) NOT NULL UNIQUE,
   overview TEXT NOT NULL,
-  duration VARCHAR(50) NOT NULL,
+  duration VARCHAR(250) NOT NULL,
   description TEXT NOT NULL,
   image_url VARCHAR(500),
   image_alt TEXT,
@@ -57,13 +59,14 @@ COMMENT ON COLUMN programmes.route IS 'Application URL route for this programme 
 CREATE TABLE IF NOT EXISTS applicants (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   full_legal_name VARCHAR(150) NOT NULL,
-  date_of_birth DATE NOT NULL,
+  date_of_birth DATE,
   gender VARCHAR(100),
   email VARCHAR(254) NOT NULL,
   phone VARCHAR(30) NOT NULL,
-  whatsapp VARCHAR(30),
-  residential_address VARCHAR(250) NOT NULL,
+  whatsapp VARCHAR(30) NOT NULL,
+  residential_address VARCHAR(500) NOT NULL,
   state_or_region VARCHAR(250) NOT NULL,
+  city VARCHAR(250) NOT NULL,
   country VARCHAR(250) NOT NULL,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
@@ -83,13 +86,15 @@ COMMENT ON COLUMN applicants.whatsapp IS 'Optional WhatsApp number';
 CREATE TABLE IF NOT EXISTS academic_backgrounds (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   applicant_id UUID NOT NULL REFERENCES applicants(id) ON DELETE CASCADE,
-  highest_qualification VARCHAR(250) NOT NULL,
-  previous_institution VARCHAR(250) NOT NULL,
-  field_of_study VARCHAR(250) NOT NULL,
-  graduation_year INTEGER NOT NULL,
+  highest_qualification VARCHAR(250),
+  educational_qualifications TEXT,
+  o_level_subjects JSONB NOT NULL DEFAULT '[]'::jsonb,
+  previous_institution VARCHAR(250),
+  field_of_study VARCHAR(250),
+  graduation_year INTEGER,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
-  CONSTRAINT graduation_year_valid CHECK (graduation_year BETWEEN 1900 AND EXTRACT(YEAR FROM NOW())::INTEGER),
+  CONSTRAINT graduation_year_valid CHECK (graduation_year IS NULL OR graduation_year BETWEEN 1900 AND EXTRACT(YEAR FROM NOW())::INTEGER),
   CONSTRAINT only_one_per_applicant UNIQUE (applicant_id)
 );
 
@@ -117,6 +122,7 @@ COMMENT ON COLUMN completed_programmes.programme_id IS 'Programme that the appli
 -- Only used when programme_id = 'postgraduate'
 CREATE TABLE IF NOT EXISTS postgraduate_specializations (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  code VARCHAR(100) NOT NULL,
   title VARCHAR(250) NOT NULL UNIQUE,
   description TEXT,
   duration VARCHAR(50),
@@ -124,6 +130,19 @@ CREATE TABLE IF NOT EXISTS postgraduate_specializations (
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
 );
+
+ALTER TABLE postgraduate_specializations
+  ADD COLUMN IF NOT EXISTS code VARCHAR(100);
+
+UPDATE postgraduate_specializations
+SET code = LOWER(REGEXP_REPLACE(title, '[^a-zA-Z0-9]+', '-', 'g'))
+WHERE code IS NULL;
+
+ALTER TABLE postgraduate_specializations
+  ALTER COLUMN code SET NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_postgraduate_specializations_code
+  ON postgraduate_specializations(code);
 
 COMMENT ON TABLE postgraduate_specializations IS 'Specific postgraduate specializations and pathways (Masters, PhD, etc.). Referenced from applications when programme_id = "postgraduate".';
 COMMENT ON COLUMN postgraduate_specializations.title IS 'Specialization title (e.g., "Master of Science in Natural Medicine")';
@@ -138,39 +157,46 @@ CREATE TABLE IF NOT EXISTS applications (
   applicant_id UUID NOT NULL REFERENCES applicants(id) ON DELETE CASCADE,
   programme_id TEXT NOT NULL REFERENCES programmes(id) ON DELETE RESTRICT,
   postgraduate_specialization_id UUID REFERENCES postgraduate_specializations(id) ON DELETE SET NULL,
-  application_route VARCHAR(50) DEFAULT 'standard',
-  reference_number VARCHAR(100) NOT NULL UNIQUE,
-  status VARCHAR(50) NOT NULL DEFAULT 'submitted',
+  postgraduate_specialization_other VARCHAR(250),
+  application_route VARCHAR(50) NOT NULL DEFAULT 'standard',
+  reference_number VARCHAR(100) UNIQUE,
+  status VARCHAR(50) NOT NULL DEFAULT 'draft',
   submitted_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
+  additional_information TEXT,
   notes TEXT,
   CONSTRAINT status_values CHECK (status IN (
+    'draft',
     'submitted',
     'under_review', 
     'approved',
     'rejected',
     'enrolled'
   )),
-  CONSTRAINT application_route_values CHECK (application_route IN ('standard', 'alternative', 'direct-entry')),
+  CONSTRAINT application_route_values CHECK (
+    (programme_id = 'diploma' AND application_route IN ('standard', 'alternative')) OR
+    (programme_id = 'bsc' AND application_route IN ('standard', 'direct-entry')) OR
+    (programme_id NOT IN ('diploma', 'bsc') AND application_route = 'standard')
+  ),
   CONSTRAINT postgrad_specialization_required CHECK (
-    (programme_id = 'postgraduate' AND postgraduate_specialization_id IS NOT NULL) OR
-    (programme_id != 'postgraduate' AND postgraduate_specialization_id IS NULL)
+    (programme_id = 'postgraduate' AND (
+      postgraduate_specialization_id IS NOT NULL OR
+      NULLIF(BTRIM(postgraduate_specialization_other), '') IS NOT NULL
+    )) OR
+    (programme_id != 'postgraduate' AND
+      postgraduate_specialization_id IS NULL AND
+      postgraduate_specialization_other IS NULL
+    )
+  ),
+  CONSTRAINT additional_information_length CHECK (
+    additional_information IS NULL OR length(additional_information) <= 2000
   )
 );
 
--- Partial unique indexes to enforce one-application-per-programme for non-postgraduate and one per specialization for postgraduate
-CREATE UNIQUE INDEX IF NOT EXISTS idx_one_app_per_non_postgrad 
-  ON applications (applicant_id, programme_id)
-  WHERE programme_id != 'postgraduate';
-
-CREATE UNIQUE INDEX IF NOT EXISTS idx_one_app_per_postgrad_specialization
-  ON applications (applicant_id, postgraduate_specialization_id)
-  WHERE programme_id = 'postgraduate' AND postgraduate_specialization_id IS NOT NULL;
-
-COMMENT ON TABLE applications IS 'Application records. One application per applicant per programme (or per postgraduate specialization).';
+COMMENT ON TABLE applications IS 'Application records. Reference numbers are assigned after the initial application record is saved.';
 COMMENT ON COLUMN applications.postgraduate_specialization_id IS 'For postgraduate applications only: specific specialization applied for (e.g., Masters, PhD)';
 COMMENT ON COLUMN applications.application_route IS 'Route taken: standard (normal entry), alternative (e.g., Basic cert for Diploma), direct-entry (e.g., Diploma cert for BSc)';
-COMMENT ON COLUMN applications.reference_number IS 'Unique reference for correspondence (format: GCI-YYYY-XXXXXXX)';
+COMMENT ON COLUMN applications.reference_number IS 'Unique reference assigned after the initial application record is saved.';
 COMMENT ON COLUMN applications.status IS 'Application status: submitted, under_review, approved, rejected, enrolled';
 COMMENT ON COLUMN applications.notes IS 'Internal review notes (visible to staff only)';
 
@@ -182,18 +208,17 @@ COMMENT ON COLUMN applications.notes IS 'Internal review notes (visible to staff
 -- Document requirements are programme-specific and validated at application submission.
 --
 -- DOCUMENT TYPES BY PROGRAMME:
--- - basic: passport_photograph only
--- - diploma: passport_photograph, o_level_results OR basic_certificate (alternative route)
--- - bsc: passport_photograph, o_level_results OR diploma_certificate (direct-entry)
--- - postgraduate: passport_photograph, postgraduate_credential (specific requirements per specialization)
--- - proficiency: passport_photograph only
+-- - basic: no additional document required
+-- - diploma: o_level_results OR basic_certificate (alternative route)
+-- - bsc: o_level_results OR diploma_certificate (direct-entry)
+-- - postgraduate: no additional document requirement is assumed
+-- - proficiency: no additional document required
 --
 -- File formats per type:
--- - passport_photograph: JPG, PNG (max 10 MB)
 -- - o_level_results: PDF, JPG, PNG (max 10 MB)
 -- - basic_certificate: PDF, JPG, PNG (max 10 MB)
 -- - diploma_certificate: PDF, JPG, PNG (max 10 MB)
--- - postgraduate_credential: PDF, JPG, PNG (max 10 MB)
+-- - postgraduate_credential: PDF, JPG, PNG (max 10 MB, if later requested by the Institute)
 CREATE TABLE IF NOT EXISTS application_documents (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   application_id UUID NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
@@ -214,8 +239,72 @@ CREATE TABLE IF NOT EXISTS application_documents (
   CONSTRAINT mime_type_valid CHECK (mime_type IN ('application/pdf', 'image/jpeg', 'image/png'))
 );
 
+ALTER TABLE programmes
+  ALTER COLUMN duration TYPE VARCHAR(250);
+
+ALTER TABLE applicants
+  ADD COLUMN IF NOT EXISTS city VARCHAR(250) NOT NULL DEFAULT '',
+  ALTER COLUMN residential_address TYPE VARCHAR(500),
+  ALTER COLUMN date_of_birth DROP NOT NULL,
+  ALTER COLUMN gender DROP NOT NULL;
+
+ALTER TABLE academic_backgrounds
+  ADD COLUMN IF NOT EXISTS educational_qualifications TEXT,
+  ADD COLUMN IF NOT EXISTS o_level_subjects JSONB NOT NULL DEFAULT '[]'::jsonb,
+  ALTER COLUMN highest_qualification DROP NOT NULL,
+  ALTER COLUMN previous_institution DROP NOT NULL,
+  ALTER COLUMN field_of_study DROP NOT NULL,
+  ALTER COLUMN graduation_year DROP NOT NULL;
+
+ALTER TABLE applications
+  ADD COLUMN IF NOT EXISTS postgraduate_specialization_other VARCHAR(250),
+  ADD COLUMN IF NOT EXISTS additional_information TEXT;
+
+ALTER TABLE applications
+  ALTER COLUMN reference_number DROP NOT NULL,
+  ALTER COLUMN application_route SET DEFAULT 'standard';
+
+UPDATE applications
+SET application_route = 'standard'
+WHERE application_route IS NULL;
+
+ALTER TABLE applications
+  ALTER COLUMN application_route SET NOT NULL;
+
+ALTER TABLE applications
+  DROP CONSTRAINT IF EXISTS status_values,
+  DROP CONSTRAINT IF EXISTS application_route_values,
+  DROP CONSTRAINT IF EXISTS postgrad_specialization_required,
+  DROP CONSTRAINT IF EXISTS additional_information_length,
+  ADD CONSTRAINT status_values CHECK (status IN (
+    'draft',
+    'submitted',
+    'under_review',
+    'approved',
+    'rejected',
+    'enrolled'
+  )),
+  ADD CONSTRAINT application_route_values CHECK (
+    (programme_id = 'diploma' AND application_route IN ('standard', 'alternative')) OR
+    (programme_id = 'bsc' AND application_route IN ('standard', 'direct-entry')) OR
+    (programme_id NOT IN ('diploma', 'bsc') AND application_route = 'standard')
+  ),
+  ADD CONSTRAINT postgrad_specialization_required CHECK (
+    (programme_id = 'postgraduate') OR
+    (programme_id != 'postgraduate' AND
+      postgraduate_specialization_id IS NULL AND
+      postgraduate_specialization_other IS NULL
+    )
+  ),
+  ADD CONSTRAINT additional_information_length CHECK (
+    additional_information IS NULL OR length(additional_information) <= 2000
+  );
+
+DROP INDEX IF EXISTS idx_one_app_per_non_postgrad;
+DROP INDEX IF EXISTS idx_one_app_per_postgrad_specialization;
+
 COMMENT ON TABLE application_documents IS 'Metadata for uploaded documents. Actual files stored in Supabase Storage. Programme-specific document requirements enforced at API level.';
-COMMENT ON COLUMN application_documents.document_type IS 'Type of document: passport_photograph, o_level_results, basic_certificate, diploma_certificate, postgraduate_credential';
+COMMENT ON COLUMN application_documents.document_type IS 'Type of document: o_level_results, basic_certificate, diploma_certificate, postgraduate_credential, or legacy passport_photograph';
 COMMENT ON COLUMN application_documents.storage_path IS 'Path in Storage bucket: applications/{app_id}/{doc_type}/{file_id}';
 
 -- =====================================================================
@@ -270,55 +359,87 @@ INSERT INTO programmes (id, title, route, overview, duration, description, image
 VALUES
   (
     'basic',
-    'Basic Professional Certificate Program in Natural Medicine and TCM',
+    'BASIC PROFESSIONAL CERTIFICATE PROGRAM IN NATURAL MEDICINE AND TCM',
     '/programmes/basic',
-    'Programme-specific information for the Basic Professional Certificate Programme is being prepared for institute approval.',
-    '4 months',
-    'An introduction to the foundations of natural medicine and traditional Chinese medicine.',
+    'This program is aimed at bringing students/practitioners to basic knowledge of Natural/Traditional Medicine practice.',
+    '6 months',
+    'Lectures, assignments, practicals and group research activities. Online and physical classes. No O-Level result is required.',
     '/images/programmes/Basic Programme.jpg',
     'Students writing in a natural medicine classroom'
   ),
   (
     'diploma',
-    'Diploma in Natural and Complementary Medicine',
+    'DIPLOMA IN NATURAL AND COMPLEMENTARY MEDICINE',
     '/programmes/diploma',
-    'Programme-specific information for the Diploma Programme is being prepared for institute approval.',
-    '8 months',
-    'Structured learning in natural medicine and professional development. Available via standard route (O-Level results) or alternative route (Basic certificate).',
+    'This is a full Academic Diploma certificate program which is aimed at making sure that students/practitioners come to terms with the National and International requirements for the practice of Natural Medicine.',
+    '16 months regular; 10 months for Basic Professional Certificate holders',
+    'Lectures, assignments, practicals, field research works, individual research on ethnomedicine and other related academic activities. Online and physical classes.',
     '/images/programmes/Graduates in Green and Blue Rows.jpg',
     'Graduates gathered in rows'
   ),
   (
     'bsc',
-    'Degree Program (B.Sc in Public Health and Complementary Medicine)',
+    'DEGREE PROGRAM (B.SC IN PUBLIC HEALTH AND COMPLEMENTARY MEDICINE)',
     '/programmes/bsc',
-    'Programme-specific information for the B.Sc Degree Programme is being prepared for institute approval.',
-    '1 year',
-    'Degree-level study in public health and complementary medicine with academic inquiry. Available via standard route (O-Level results) or direct-entry route (Diploma certificate).',
+    'This programme is an integration of public health knowledge and complementary medicine.',
+    'Four years regular; two years for Diploma certificate holders through direct entry',
+    'Lectures, practicals, research tours, laboratory practicals, clinicals and other related activities. Online and physical classes.',
     '/images/programmes/bsc programme.JPG',
     'A group in white coats outside the Nigeria Natural Medicine Development Agency'
   ),
   (
     'postgraduate',
-    'Post Graduate Programs',
+    'POSTGRADUATE PROGRAMS',
     '/programmes/postgraduate',
-    'Programme-specific information for Post Graduate Programs is being prepared for institute approval.',
-    'Duration to be decided by the Institute',
-    'Advanced postgraduate qualifications including Masters, PhD, and specialized certifications. Specific document requirements depend on the chosen specialization.',
-    '/images/programmes/Master Programme.jpg',
+    'This programme covers various Natural Medicine and other medicinal specialisations. Some programmes may run concurrently depending on the applicant''s application. Programmes run in ICT University and other affiliate universities around the world.',
+    'Depends on the selected programme; no fixed duration is specified',
+    'Requirements depend on the relevant previous qualification and selected programme.',
+    '/images/programmes/post graduate programme.jpg',
     'Graduates in academic dress at a ceremony'
   ),
   (
     'proficiency',
-    'Other Certificates Programs (Proficiency)',
+    'OTHER CERTIFICATES PROGRAMS (Proficiency)',
     '/programmes/proficiency',
-    'Programme-specific information for Proficiency Certificate Programs is being prepared for institute approval.',
-    'Varies by programme',
-    'Professional certifications and proficiency-level qualifications in specialized areas of natural and complementary medicine.',
-    '/images/programmes/doctotare programme.jpg',
-    'A group in academic dress gathered outside a building'
+    'This is a short-term specialty training in other areas of Natural Medicine.',
+    '6 weeks',
+    'Purely practical. No academic qualification or O-Level requirement.',
+    '/images/programmes/Herbal Medicine Laboratory Research.jpg',
+    'Students learning in a herbal medicine laboratory'
   )
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET
+  title = EXCLUDED.title,
+  route = EXCLUDED.route,
+  overview = EXCLUDED.overview,
+  duration = EXCLUDED.duration,
+  description = EXCLUDED.description,
+  image_url = EXCLUDED.image_url,
+  image_alt = EXCLUDED.image_alt,
+  updated_at = NOW();
+
+INSERT INTO postgraduate_specializations (code, title)
+VALUES
+  ('msc-public-health-epidemiology', 'M.Sc in Public Health and Epidemiology'),
+  ('phd-public-health-epidemiology', 'PhD in Public Health and Epidemiology'),
+  ('msc-acupuncture', 'M.Sc in Acupuncture'),
+  ('phd-acupuncture', 'PhD in Acupuncture'),
+  ('doctorate-acupuncture', 'Doctorate in Acupuncture'),
+  ('msc-naturopathy', 'M.Sc in Naturopathy'),
+  ('phd-naturopathy', 'PhD in Naturopathy'),
+  ('doctorate-naturopathy', 'Doctorate in Naturopathy'),
+  ('msc-osteopathy', 'M.Sc in Osteopathy'),
+  ('phd-osteopathy', 'PhD in Osteopathy'),
+  ('doctorate-osteopathy', 'Doctorate in Osteopathy'),
+  ('msc-chiropractic', 'M.Sc in Chiropractic'),
+  ('phd-chiropractic', 'PhD in Chiropractic'),
+  ('doctorate-chiropractic', 'Doctorate in Chiropractic'),
+  ('msc-herbal-medicine', 'M.Sc in Herbal Medicine'),
+  ('phd-herbal-medicine', 'PhD in Herbal Medicine'),
+  ('doctorate-herbal-medicine', 'Doctorate in Herbal Medicine'),
+  ('other-related-specialisations', 'Other related specialisations')
+ON CONFLICT (code) DO UPDATE SET
+  title = EXCLUDED.title,
+  updated_at = NOW();
 
 -- =====================================================================
 -- 3. ROW-LEVEL SECURITY (RLS) POLICIES
@@ -336,81 +457,54 @@ ALTER TABLE application_documents ENABLE ROW LEVEL SECURITY;
 -- =====================================================================
 -- PROGRAMMES & POSTGRADUATE SPECIALIZATIONS: Public read-only
 -- =====================================================================
+DROP POLICY IF EXISTS "programmes_public_read" ON programmes;
+DROP POLICY IF EXISTS "programmes_no_write" ON programmes;
+DROP POLICY IF EXISTS "programmes_no_update" ON programmes;
+DROP POLICY IF EXISTS "programmes_no_delete" ON programmes;
 CREATE POLICY "programmes_public_read" ON programmes
   FOR SELECT USING (true);
 
 CREATE POLICY "programmes_no_write" ON programmes
-  FOR INSERT WITH CHECK (false);
-
-CREATE POLICY "programmes_no_update" ON programmes
-  FOR UPDATE USING (false);
-
-CREATE POLICY "programmes_no_delete" ON programmes
-  FOR DELETE USING (false);
+  FOR ALL USING (false) WITH CHECK (false);
 
 -- =====================================================================
 -- POSTGRADUATE_SPECIALIZATIONS: Public read-only
 -- =====================================================================
+DROP POLICY IF EXISTS "postgrad_specializations_public_read" ON postgraduate_specializations;
+DROP POLICY IF EXISTS "postgrad_specializations_no_write" ON postgraduate_specializations;
+DROP POLICY IF EXISTS "postgrad_specializations_no_update" ON postgraduate_specializations;
+DROP POLICY IF EXISTS "postgrad_specializations_no_delete" ON postgraduate_specializations;
 CREATE POLICY "postgrad_specializations_public_read" ON postgraduate_specializations
   FOR SELECT USING (true);
 
 CREATE POLICY "postgrad_specializations_no_write" ON postgraduate_specializations
-  FOR INSERT WITH CHECK (false);
-
-CREATE POLICY "postgrad_specializations_no_update" ON postgraduate_specializations
-  FOR UPDATE USING (false);
-
-CREATE POLICY "postgrad_specializations_no_delete" ON postgraduate_specializations
-  FOR DELETE USING (false);
+  FOR ALL USING (false) WITH CHECK (false);
 
 -- =====================================================================
--- APPLICANTS: Only admins can view all; applicants can view their own
+-- APPLICANTS, ACADEMIC RECORDS, APPLICATIONS AND DOCUMENTS:
+-- No direct public or authenticated access. The server-side service key
+-- bypasses RLS and must never be exposed to a browser.
 -- =====================================================================
--- Note: Future enhancement - currently visible to authenticated users only
--- For now, restrict to prevent data exposure to anonymous users
-CREATE POLICY "applicants_no_anonymous_access" ON applicants
-  FOR SELECT USING (false);
-
-CREATE POLICY "applicants_no_anonymous_insert" ON applicants
-  FOR INSERT WITH CHECK (false);
-
--- =====================================================================
--- ACADEMIC_BACKGROUNDS: Same as applicants (restricted access)
--- =====================================================================
-CREATE POLICY "academic_backgrounds_no_anonymous_access" ON academic_backgrounds
-  FOR SELECT USING (false);
-
-CREATE POLICY "academic_backgrounds_no_anonymous_insert" ON academic_backgrounds
-  FOR INSERT WITH CHECK (false);
-
--- =====================================================================
--- COMPLETED_PROGRAMMES: Same as applicants (restricted access)
--- =====================================================================
-CREATE POLICY "completed_programmes_no_anonymous_access" ON completed_programmes
-  FOR SELECT USING (false);
-
-CREATE POLICY "completed_programmes_no_anonymous_insert" ON completed_programmes
-  FOR INSERT WITH CHECK (false);
-
--- =====================================================================
--- APPLICATIONS: Restricted until authenticated users implemented
--- =====================================================================
--- Future: Allow applicants to insert their own applications
--- For now: Allow anonymous inserts but block all reads to protect data
-CREATE POLICY "applications_no_anonymous_select" ON applications
-  FOR SELECT USING (false);
-
-CREATE POLICY "applications_allow_anonymous_insert" ON applications
-  FOR INSERT WITH CHECK (true);
-
--- =====================================================================
--- APPLICATION_DOCUMENTS: Restrict to application submission only
--- =====================================================================
-CREATE POLICY "application_documents_block_select" ON application_documents
-  FOR SELECT USING (false);
-
-CREATE POLICY "application_documents_allow_insert" ON application_documents
-  FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "applicants_no_anonymous_access" ON applicants;
+DROP POLICY IF EXISTS "applicants_no_anonymous_insert" ON applicants;
+DROP POLICY IF EXISTS "academic_backgrounds_no_anonymous_access" ON academic_backgrounds;
+DROP POLICY IF EXISTS "academic_backgrounds_no_anonymous_insert" ON academic_backgrounds;
+DROP POLICY IF EXISTS "completed_programmes_no_anonymous_access" ON completed_programmes;
+DROP POLICY IF EXISTS "completed_programmes_no_anonymous_insert" ON completed_programmes;
+DROP POLICY IF EXISTS "applications_no_anonymous_select" ON applications;
+DROP POLICY IF EXISTS "applications_allow_anonymous_insert" ON applications;
+DROP POLICY IF EXISTS "application_documents_block_select" ON application_documents;
+DROP POLICY IF EXISTS "application_documents_allow_insert" ON application_documents;
+CREATE POLICY "applicants_service_access_only" ON applicants
+  FOR ALL USING (false) WITH CHECK (false);
+CREATE POLICY "academic_backgrounds_service_access_only" ON academic_backgrounds
+  FOR ALL USING (false) WITH CHECK (false);
+CREATE POLICY "completed_programmes_service_access_only" ON completed_programmes
+  FOR ALL USING (false) WITH CHECK (false);
+CREATE POLICY "applications_service_access_only" ON applications
+  FOR ALL USING (false) WITH CHECK (false);
+CREATE POLICY "application_documents_service_access_only" ON application_documents
+  FOR ALL USING (false) WITH CHECK (false);
 
 -- =====================================================================
 -- 4. VERIFICATION FUNCTIONS (Optional helpers)
@@ -457,12 +551,12 @@ COMMENT ON FUNCTION get_application_details IS 'Helper to retrieve complete appl
 --       completed_programmes, postgraduate_specializations, applications, application_documents
 -- 2. ✓ 5 programmes inserted: basic, diploma, bsc, postgraduate, proficiency
 -- 3. ✓ Relationships: Foreign keys to programmes and applicants
--- 4. ✓ Constraints: Email, phone, graduation year validation
+-- 4. ✓ Constraints: Email and phone validation
 -- 5. ✓ Unique indexes: Reference numbers, one-per-programme applications
 -- 6. ✓ Performance indexes: Created for common queries
 -- 7. ✓ RLS policies: Enabled and configured (defined above in this file)
 -- 8. ✓ Helper function: get_application_details available
--- 9. ✓ Document types: passport_photograph, o_level_results, basic_certificate, 
+-- 9. ✓ Document types: o_level_results, basic_certificate,
 --       diploma_certificate, postgraduate_credential
 --
 -- Next: Set up Supabase Storage bucket "documents" with upload policies
